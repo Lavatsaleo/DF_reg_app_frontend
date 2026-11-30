@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "../config/api";
+// Uses the staff-login layout from the (lazy-loaded) dashboard stylesheet.
+import "./CommitteeDashboardPage.css";
 import PasswordFields from "../components/PasswordFields";
 import { getPasswordPairProblem } from "../utils/passwordRules";
 

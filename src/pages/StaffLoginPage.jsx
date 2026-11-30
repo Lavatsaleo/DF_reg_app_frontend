@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "../config/api";
+// The staff-login layout lives in the dashboard stylesheet. Import it here too: the dashboard is
+// lazy-loaded, so opening this page first (the usual case) would otherwise show it unstyled.
+import "./CommitteeDashboardPage.css";
 
 const EMPTY_LOGIN_FORM = {
   email: "",
