@@ -1,0 +1,311 @@
+/* Review and ranking table, and the Not eligible list (committee workspace). */
+
+.committee-page .ct-card {
+  overflow: hidden;
+}
+
+.committee-page .ct-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.committee-page .ct-inline-field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ss-ink, #111827);
+}
+
+.committee-page .ct-inline-field select {
+  min-height: 40px;
+  min-width: 190px;
+  padding: 6px 10px;
+  border: 1px solid var(--ss-border, #e7dfbf);
+  border-radius: 8px;
+  background: #fff;
+  font-weight: 400;
+}
+
+.committee-page .ct-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.committee-page .ct-toggle input {
+  width: 18px;
+  height: 18px;
+}
+
+.committee-page .ct-pathway-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 12px;
+}
+
+.committee-page .ct-pathway-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--ss-border, #e7dfbf);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ss-ink, #111827);
+  font-weight: 600;
+}
+
+.committee-page .ct-pathway-tab.active {
+  background: var(--ss-black, #050505);
+  border-color: var(--ss-black, #050505);
+  color: #fff;
+}
+
+.committee-page .ct-count {
+  min-width: 24px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--ss-soft, #fff8d6);
+  color: var(--ss-black, #050505);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.committee-page .ct-rank-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 12px 0;
+  padding: 10px 14px;
+  border: 1px solid var(--ss-border, #e7dfbf);
+  border-radius: 10px;
+  background: var(--ss-soft-2, #fffdf2);
+}
+
+.committee-page .ct-unsaved {
+  color: var(--ss-warning, #9a3412);
+  font-weight: 700;
+}
+
+.committee-page .ct-rank-error {
+  color: var(--ss-danger, #991b1b);
+  font-weight: 700;
+}
+
+.committee-page .ct-loading {
+  padding: 24px 0;
+  color: var(--ss-muted, #4b5563);
+}
+
+/* The table scrolls sideways inside its card; the applicant and ranking columns stay in view. */
+.committee-page .ct-table-wrap {
+  max-height: 70vh;
+  overflow: auto;
+  border: 1px solid var(--ss-border, #e7dfbf);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.committee-page .ct-table-wrap:focus-visible {
+  outline: 3px solid var(--ss-black, #050505);
+  outline-offset: 2px;
+}
+
+.committee-page .ct-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.88rem;
+}
+
+.committee-page .ct-table th,
+.committee-page .ct-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--ss-border, #e7dfbf);
+  border-right: 1px solid #f1ecd8;
+  vertical-align: top;
+  text-align: left;
+  background: #fff;
+}
+
+.committee-page .ct-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--ss-soft, #fff8d6);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ss-black, #050505);
+}
+
+.committee-page .ct-table tbody tr:hover > * {
+  background: var(--ss-soft-2, #fffdf2);
+}
+
+.committee-page .ct-table td strong,
+.committee-page .ct-table td small,
+.committee-page .ct-table tbody th strong,
+.committee-page .ct-table tbody th small {
+  display: block;
+}
+
+.committee-page .ct-table small {
+  color: var(--ss-muted, #4b5563);
+}
+
+.committee-page .ct-sticky-start {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 170px;
+  box-shadow: 2px 0 0 var(--ss-border, #e7dfbf);
+}
+
+.committee-page .ct-sticky-end {
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  min-width: 110px;
+  box-shadow: -2px 0 0 var(--ss-border, #e7dfbf);
+  text-align: center;
+}
+
+.committee-page .ct-table thead .ct-sticky-start,
+.committee-page .ct-table thead .ct-sticky-end {
+  z-index: 3;
+}
+
+.committee-page .ct-question-head {
+  min-width: 180px;
+  max-width: 260px;
+}
+
+.committee-page .ct-qnum {
+  display: block;
+  color: var(--ss-muted, #4b5563);
+  font-weight: 700;
+}
+
+.committee-page .ct-qtext {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: normal;
+}
+
+.committee-page .ct-answer {
+  min-width: 180px;
+  max-width: 260px;
+}
+
+.committee-page .ct-answer-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.committee-page .ct-table.is-wrapped .ct-answer-text,
+.committee-page .ct-table.is-wrapped .ct-qtext {
+  display: block;
+  overflow: visible;
+}
+
+.committee-page .ct-table.is-wrapped .ct-answer {
+  max-width: 360px;
+}
+
+.committee-page .ct-empty {
+  color: #9ca3af;
+}
+
+.committee-page .ct-link {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ss-black, #050505);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.committee-page .ct-link:focus-visible,
+.committee-page .ct-pathway-tab:focus-visible,
+.committee-page .ct-rank-input:focus-visible {
+  outline: 3px solid var(--ss-black, #050505);
+  outline-offset: 2px;
+}
+
+.committee-page .ct-rank-input {
+  width: 72px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 2px solid var(--ss-black, #050505);
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.committee-page .ct-rank-input.is-invalid {
+  border-color: var(--ss-danger, #991b1b);
+  background: #fdecec;
+}
+
+.committee-page .ct-ineligible-table td,
+.committee-page .ct-ineligible-table th {
+  min-width: 120px;
+}
+
+.committee-page .ct-reasons-head {
+  min-width: 380px;
+}
+
+.committee-page .ct-reasons {
+  margin: 0;
+  padding-left: 18px;
+  max-width: 520px;
+}
+
+.committee-page .ct-reasons li + li {
+  margin-top: 6px;
+}
+
+.committee-page .ct-email {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f3f4f6;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.committee-page .ct-email-sent {
+  background: #dcfce7;
+  color: var(--ss-success, #166534);
+}
+
+.committee-page .ct-email-not_sent,
+.committee-page .ct-email-failed {
+  background: #fdecec;
+  color: var(--ss-danger, #991b1b);
+}

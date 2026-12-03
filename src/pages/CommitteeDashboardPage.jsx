@@ -6,11 +6,13 @@ import { API_BASE_URL } from "../config/api";
 import { formatPathwayLabel, formatStatusLabel } from "../utils/displayLabels";
 import PasswordFields from "../components/PasswordFields";
 import { getPasswordPairProblem } from "../utils/passwordRules";
+import ReviewRankingTable from "../components/committee/ReviewRankingTable";
+import IneligibleApplicantsPanel from "../components/committee/IneligibleApplicantsPanel";
 import "./CommitteeDashboardPage.css";
 import "./CommitteeWorkspace.css";
 
 const COUNTRY_OPTIONS = ["Kenya", "Nigeria", "Ghana", "Zambia"];
-const SECTION_IDS = ["review", "waiting", "invitations", "selected", "members", "admins"];
+const SECTION_IDS = ["review", "ranking", "waiting", "ineligible", "invitations", "selected", "members", "admins"];
 const COUNTRY_FILTER_KEY = "df-committee-country-filter";
 const OPEN_ASSIGNMENT_STATUSES = ["ASSIGNED", "IN_REVIEW"];
 
@@ -1522,6 +1524,8 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
   const [countryFilter, setCountryFilter] = useState(readSavedCountryFilter);
   const [showAddMember, setShowAddMember] = useState(false);
   const [referenceFilter, setReferenceFilter] = useState("");
+  const [ineligibleApplicants, setIneligibleApplicants] = useState([]);
+  const [rankingRefreshKey, setRankingRefreshKey] = useState(0);
   const sectionRef = useRef(null);
   const lastOpenedTile = useRef("");
 
@@ -1566,7 +1570,6 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
       if (scopedCountry) query.set("country", scopedCountry);
 
       const requests = [
-        axios.get(withCountry(`${API_BASE_URL}/api/committee/overview`, scopedCountry)),
         axios.get(`${API_BASE_URL}/api/committee/assignments?${query.toString()}`),
       ];
 
@@ -1574,7 +1577,18 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
         requests.push(axios.get(withCountry(`${API_BASE_URL}/api/committee/unassigned-ready`, scopedCountry)));
       }
 
-      const [overviewResponse, assignmentsResponse, unassignedResponse] = await Promise.all(requests);
+      // The overview re-checks eligibility first, so nobody who is not eligible is listed below.
+      const overviewResponse = await axios.get(withCountry(`${API_BASE_URL}/api/committee/overview`, scopedCountry));
+      const [assignmentsResponse, unassignedResponse] = await Promise.all(requests);
+      if (canManageCommittee) {
+        try {
+          const ineligibleResponse = await axios.get(withCountry(`${API_BASE_URL}/api/committee/ineligible`, scopedCountry));
+          setIneligibleApplicants(ineligibleResponse.data?.applicants || []);
+        } catch (ineligibleError) {
+          console.warn("Unable to load applicants who are not eligible", ineligibleError.response?.status);
+        }
+      }
+      setRankingRefreshKey((current) => current + 1);
       let staffUsers = [];
       let selectedReportResponse = null;
 
@@ -2065,6 +2079,18 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
       visible: true,
     },
     {
+      id: "ranking",
+      title: "Review and ranking",
+      icon: "bi-table",
+      tone: "yellow",
+      count: userRole === "COMMITTEE_MEMBER" ? shownAssignments.length : overview?.assignedPending ?? shownAssignments.length,
+      caption: userRole === "COMMITTEE_MEMBER" ? "Your applicants, side by side" : "All assigned applicants, side by side",
+      description: userRole === "COMMITTEE_MEMBER"
+        ? "See every answer in one table and rank your assigned applicants."
+        : "See every answer in one table and each reviewer's ranking.",
+      visible: true,
+    },
+    {
       id: "waiting",
       title: "Waiting for a reviewer",
       icon: "bi-hourglass-split",
@@ -2074,6 +2100,18 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
       description: "Assign applicants who finished the Basic IT Skills Test to a committee member.",
       attention: shownUnassigned.length > 0,
       visible: canViewUnassignedApplicants && userRole !== "VIEWER",
+    },
+    {
+      id: "ineligible",
+      title: "Not eligible",
+      icon: "bi-slash-circle",
+      tone: "red",
+      count: ineligibleApplicants.length,
+      caption: ineligibleApplicants.some((item) => item.source === "REMOVED_FROM_COMMITTEE")
+        ? `${ineligibleApplicants.filter((item) => item.source === "REMOVED_FROM_COMMITTEE").length} taken out of review`
+        : "Kept out of committee review",
+      description: "Applicants who do not meet the pathway requirements, with every reason.",
+      visible: canManageCommittee,
     },
     {
       id: "invitations",
@@ -2384,6 +2422,34 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
                     </div>
                   </section>
                 </>
+              )}
+
+              {currentSection.id === "ranking" && (
+                <ReviewRankingTable
+                  country={scopedCountry}
+                  members={members}
+                  canFilterMembers={userRole !== "COMMITTEE_MEMBER"}
+                  referenceTerm={referenceFilter}
+                  refreshKey={rankingRefreshKey}
+                  onApiError={handleApiError}
+                  onOpenAssignment={(assignmentId) => {
+                    const assignment = assignments.find((item) => item.id === assignmentId);
+                    if (assignment) openReviewModal(assignment);
+                    else setError("Open this applicant from the Review board: it is not in the current list.");
+                  }}
+                />
+              )}
+
+              {currentSection.id === "ineligible" && (
+                <IneligibleApplicantsPanel
+                  applicants={ineligibleApplicants}
+                  referenceTerm={referenceFilter}
+                  canOpenProfile={["ADMIN", "COUNTRY_ADMIN"].includes(userRole)}
+                  onOpenProfile={(applicant) => {
+                    window.history.pushState(null, "", `/staff/participants/${encodeURIComponent(applicant.id)}`);
+                    window.dispatchEvent(new PopStateEvent("popstate"));
+                  }}
+                />
               )}
 
               {currentSection.id === "waiting" && (
