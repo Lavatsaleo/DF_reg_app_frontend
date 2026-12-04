@@ -105,7 +105,7 @@ export const pathways = [
     compare: {
       bestFor: "You have a business idea or a small business. You want to use your phone or computer to start or grow it. You do not need a technology business. In most countries, you do not need a business yet: an idea is enough.",
       howYouLearn: "Workshops in person and sessions online. You practise, get coaching and learn from other people in the group.",
-      timeCommitment: "Part-time for about 3 months (about 6 months in Kenya). Help with your business continues after the training ends.",
+      timeCommitment: "Part-time for about 3 months (about 4 months in Ghana and about 6 months in Kenya). Help with your business continues after the training ends.",
       youWillLearn: {
         intro: "How to:",
         items: [
@@ -116,7 +116,7 @@ export const pathways = [
           "Present your business to people who might fund it",
         ],
       },
-      education: "Less than the other pathways in most countries. In Ghana, Junior High School. In Nigeria, secondary school. In Zambia, a diploma is needed.",
+      education: "Less than the other pathways in most countries. In Ghana and Nigeria, secondary school. In Zambia, a diploma is needed.",
       whatYouNeed: "A smartphone or computer and internet for the online parts. You must be able to get to the in-person sessions.",
       support: "Free training. A business coach and a mentor. Support for your disability.",
       afterYouFinish: "A certificate, and more help from a business mentor. You may get the chance to present your business idea to win money to help start or grow it. Who can do this, and whether the money must be paid back, is different in each country. See your country's details.",

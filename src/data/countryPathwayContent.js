@@ -2,7 +2,11 @@
  * Country pages shown after an applicant chooses their country, before consent.
  * Source: "Web page prompts" documents from the country programme managers (November 2026; Nigeria
  * updated 13 November 2026 from "Web page prompts for Nigeria"; Zambia added 17 November 2026 and
- * updated 19 November 2026 from "Web page prompts for Zambia", with the programme-wide age ranges),
+ * updated 19 November 2026 from "Web page prompts for Zambia", with the programme-wide age ranges;
+ * Ghana updated 4 December 2026 from "Web page information - Ghana updated" and the Ghana programme
+ * manager's feedback: year 1 courses, training dates and education limits; ages for every country
+ * updated 4 December 2026: Physical 18–33, Virtual 18–34, Digital Entrepreneurship 18–40 years at the
+ * time of application),
  * pending copy-edit review. Revise each application cycle.
  *
  * Text blocks: a string is a paragraph; an array of strings is a bulleted list.
@@ -91,7 +95,7 @@ function whoCanApply(country) {
     answer: [
       `The Digital Futures ${country} programme is open to persons with disabilities who meet the eligibility requirements for their chosen pathway. Applicants must:`,
       [
-        "meet the age requirement for the pathway",
+        "be aged 18–33 years at the time of application for the physical academy, 18–34 years for the virtual academy, or 18–40 years for Digital Entrepreneurship",
         "show an interest in technology, digital careers or entrepreneurship",
         "have basic digital skills, such as using a computer or smartphone",
         "meet the minimum education requirement for the pathway",
@@ -142,29 +146,29 @@ const GHANA = {
       summary: "Nine months of full-time, residential IT training at the University of Ghana, Legon, where you live and learn on campus.",
       courses: [
         {
-          name: "Software Development + AI",
+          name: "Software Development & AI",
           description: "Learn to build websites, applications and digital solutions, using artificial intelligence (AI) tools to work more productively and creatively.",
           learn: [
-            "Advanced programming and software design principles, professional and client-facing workplace readiness, back-end development with Node.js/Express or Python/Django, advanced SQL and database design, Docker, containerisation and DevOps basics, React and full-stack integration, testing, quality assurance and debugging, security for developers, AI-augmented software engineering, an applied practicum or employer-linked project, a capstone project, and certification and career readiness.",
+            "Website and application development, AI tools, software development practices and real-world projects. This includes advanced programming and software design principles, professional and client-facing workplace readiness, back-end development with Node.js/Express or Python/Django, advanced SQL and database design, Docker, containerisation and DevOps basics, React and full-stack integration, testing, quality assurance and debugging, security for developers, AI-augmented software engineering, an applied practicum or employer-linked project, a capstone project, and certification and career readiness.",
           ],
-          certification: "No external certification. You will build a GitHub portfolio, real-life projects and practical technical assessments.",
-          careers: "Junior Software Developer, Front-End Developer, Web Developer, Application Support Officer, Technical Product Associate, AI Application Developer (entry level), Freelance Developer",
+          certification: "No external certification. You will build a project portfolio, including a GitHub portfolio, and complete practical technical assessments.",
+          careers: "Junior Software Developer, Front-End Developer, Web Developer",
         },
         {
-          name: "Cybersecurity + AI",
-          description: "Gain the skills to identify, prevent, monitor and respond to cybersecurity threats in modern digital environments.",
+          name: "IT Support & Networking",
+          description: "Learn to install, maintain, troubleshoot and support computer systems and network infrastructure.",
           learn: [
-            "Cybersecurity foundations and the threat landscape, professional and client-facing workplace readiness, networking fundamentals for security practitioners, Linux and scripting for security operations, identity and access management and cryptography, governance, risk, compliance and Ghana's legal framework, ethical hacking and penetration testing (reconnaissance, scanning, exploitation and reporting), digital forensics fundamentals, security operations and incident response, AI in cybersecurity, certification preparation for CompTIA Security+ (SY0-701), and a capstone simulated organisational security assessment.",
+            "Installation, maintenance, troubleshooting and support of computer systems and network infrastructure. This includes computer hardware fundamentals, operating systems and software troubleshooting, networking fundamentals and cloud networking awareness, security fundamentals for IT support, remote and helpdesk support practice with ticketing systems, cloud and modern IT environments, a capstone project, and certification and career readiness.",
           ],
-          certification: "CompTIA Security+",
-          careers: "Cybersecurity Analyst, Security Operations Centre (SOC) Analyst, IT Security Officer, Security Compliance Assistant, Risk and Governance Officer, Information Security Officer",
+          certification: "CompTIA Network+",
+          careers: "IT Support Officer, Helpdesk Analyst, Technical Support Specialist, Network Support Technician, Systems Support Assistant, IT Administrator, Service Desk Analyst",
         },
       ],
       location: [
         "University of Ghana, Legon campus, Accra: ground floor of the Assistive Technology Lab, University of Ghana Information Technology Directorate (UGITD).",
         "The academy is a fully accessible environment where participants live and learn on campus for the whole training period. Free hostel accommodation, aid support and sign language interpreters are provided for successful candidates for the duration of the training.",
       ],
-      dates: ["Training is expected to run for nine months, from January to September 2027, followed by internship and employment preparation activities."],
+      dates: ["Training is expected to run for nine months, from March to November 2027, followed by internship and employment preparation activities."],
       provides: [
         "Technical training delivered by qualified instructors",
         "Accessibility and inclusion support",
@@ -172,6 +176,7 @@ const GHANA = {
         "Access to learning materials and practical labs",
         "Certification preparation support",
         "Career readiness and employability skills training",
+        "Soft skills training, delivered in a hybrid format by the University of Ghana, with a digital certificate of completion",
         "Mentorship and coaching",
         "Support with referrals to internship and job placement opportunities where available",
       ],
@@ -184,7 +189,7 @@ const GHANA = {
         "Follow programme rules, safeguarding requirements and codes of conduct",
       ],
       eligibility: [
-        "Be aged 18–33 at the time of application",
+        "Be aged 18–33 years at the time of application",
         "Be a person with a disability",
         "Be willing to stay on the University of Ghana campus for nine months",
         "Be available to attend training for the full nine months",
@@ -199,13 +204,13 @@ const GHANA = {
       ],
       courses: [
         {
-          name: "IT Support / Networking",
-          description: "Learn to install, maintain, troubleshoot and support computer systems, software applications and network infrastructure.",
+          name: "Data Analytics & AI",
+          description: "Learn to collect, manage, analyse and visualise data, and to communicate insights that help organisations make decisions.",
           learn: [
-            "Digital literacy and professional foundations, computer hardware fundamentals, operating systems and software troubleshooting, networking fundamentals and cloud networking awareness, security fundamentals for IT support, remote and helpdesk support practice with ticketing systems, cloud and modern IT environments, a capstone project, and certification and career readiness.",
+            "Data collection, management, analysis and visualisation, and communicating insights for decision-making.",
           ],
-          certification: "CompTIA Network+",
-          careers: "IT Support Officer, Helpdesk Analyst, Technical Support Specialist, Network Support Technician, Systems Support Assistant, IT Administrator, Service Desk Analyst",
+          certification: "CompTIA Data+",
+          careers: "Data Analyst, Business Analyst, Business Intelligence (BI) Analyst, Monitoring, Evaluation and Learning (MEL) Officer",
         },
         {
           name: "Digital Marketing",
@@ -217,20 +222,21 @@ const GHANA = {
           careers: "Digital Marketing Officer, Social Media Manager, Content Creator, SEO Specialist, Marketing Assistant, Digital Advertising Associate, Communications Officer, Freelance Digital Marketer",
         },
       ],
-      location: ["The virtual academy is delivered mainly online, with periodic in-person engagement. It is open to applicants from all regions of Ghana."],
-      dates: ["Training is expected to run for four months: January to April 2027 for cohort 1, and July to October 2027 for cohort 2."],
+      location: ["The virtual academy is delivered online by the University of Ghana, with periodic in-person engagement. It is open to applicants from all regions of Ghana."],
+      dates: ["Training is expected to run for four months, from March to June 2027."],
       provides: [
         "Technical training delivered by qualified instructors",
         "Access to learning materials and practical labs on a learning management system",
         "Certification preparation support",
         "Career readiness and employability skills training",
+        "Soft skills training, delivered in a hybrid format by the University of Ghana, with a digital certificate of completion",
         "Mentorship and coaching",
         "Support with referrals to internship and job placement opportunities where available",
         "Data costs to take part in the training",
       ],
       eligibility: [
         "Be a young woman or young man with a disability",
-        "Be aged 18–33 at the time of application",
+        "Be aged 18–34 years at the time of application",
         "Hold a minimum of a diploma in any field",
         "Show an interest in technology and digital careers",
         "Have access to a laptop or computer and a stable internet connection",
@@ -239,10 +245,10 @@ const GHANA = {
       ],
     },
     DIGITAL_ENTREPRENEURSHIP: {
-      summary: "A three-month hybrid programme delivered by Sightsavers with Mind Builders Africa, the programme's business development services partner, open to applicants from all regions of Ghana.",
+      summary: "A four-month hybrid programme delivered by Sightsavers with Mind Builders Africa Foundation, the programme's business development services partner, open to applicants from all regions of Ghana.",
       learning: [
         "Digital Entrepreneurship has the lowest barrier to entry: it needs only secondary school education and basic digital literacy. It supports young persons with disabilities to develop the skills, knowledge, networks and resources to start and grow sustainable digital businesses, combining entrepreneurship training, digital skills, business coaching, mentorship and access to start-up funding opportunities.",
-        "The three-month hybrid model aims for about 70% in-person and 30% online time, and may include:",
+        "The four-month hybrid model aims for about 70% in-person and 30% online time, and may include:",
         [
           "in-person sessions: discussion, mentoring, hands-on practice and peer learning",
           "digital and self-paced parts: short lessons, templates and take-home tasks delivered through low-bandwidth channels such as WhatsApp, SMS or a simple learning platform",
@@ -270,15 +276,15 @@ const GHANA = {
         },
       ],
       location: ["Open to applicants from all regions of Ghana."],
-      dates: ["Training is expected to run for three months, from April to June 2027, for cohort 1. Participants who complete the training can apply for a grant, and grant recipients receive mentorship to start their business."],
+      dates: ["Training is expected to run for four months, from April to July 2027. Participants who complete the training can apply for a grant, and grant recipients receive mentorship to start their business."],
       eligibility: [
         "Be a person with a disability",
-        "Be aged 18–45 at the time of application",
+        "Be aged 18–40 years at the time of application",
         "Have basic numeracy and digital literacy skills",
         "Live in Ghana",
         "Be available for the training",
         "Have a basic business idea or an existing business",
-        "Have completed at least Junior High School (JHS)",
+        "Have completed at least Senior High School (SHS)",
         "Have a nano enterprise (1–2 employees) or micro enterprise (3–5 employees)",
         "Show passion, interest and motivation to start or grow a digital enterprise",
         "Clearly define the problem the business will solve, understand the target audience and offer a logical digital-led solution",
@@ -287,7 +293,20 @@ const GHANA = {
     },
   },
   faqs: [
-    whoCanApply("Ghana"),
+    {
+      question: "Who can apply?",
+      answer: [
+        "The Digital Futures Ghana programme is open to persons with disabilities who meet the eligibility requirements for their chosen pathway. Applicants must:",
+        [
+          "be aged 18–33 years at the time of application for the physical academy, 18–34 years for the virtual academy, or 18–40 years for Digital Entrepreneurship",
+          "meet the minimum education requirement for the pathway: a bachelor's degree for the physical academy, a diploma for the virtual academy, or Senior High School (SHS) for Digital Entrepreneurship",
+          "show an interest in technology, digital careers or entrepreneurship",
+          "have basic digital skills, such as using a computer or smartphone",
+          "be available for the full training programme",
+        ],
+        "Please read the eligibility criteria for your pathway carefully before you apply.",
+      ],
+    },
     GENERAL_FAQS.multiplePathways,
     GENERAL_FAQS.onBehalf,
     familyMember("Ghana"),
@@ -301,17 +320,17 @@ const GHANA = {
       question: "Where will the training take place?",
       answer: [[
         "Physical academy: Assistive Technology Lab, University of Ghana Information Technology Directorate (UGITD), Accra",
-        "Virtual academy: online through Microsoft Teams, Zoom and the programme learning management system (LMS)",
-        "Digital Entrepreneurship: a hybrid of online and in-person learning, with priority given to in-person participation where possible",
+        "Virtual academy: online with the University of Ghana, through Microsoft Teams, Zoom and the programme learning management system (LMS)",
+        "Digital Entrepreneurship: a hybrid of online and in-person learning managed by Mind Builders Africa Foundation, with priority given to in-person participation where possible",
       ]],
     },
     {
       question: "How long does the training last?",
       answer: [
         [
-          "Physical academy: nine months (January to September 2027)",
-          "Virtual academy: four months per cohort",
-          "Digital Entrepreneurship: three months per cohort",
+          "Physical academy: nine months (March to November 2027)",
+          "Virtual academy: four months (March to June 2027)",
+          "Digital Entrepreneurship: four months (April to July 2027)",
         ],
         "All pathways include mentorship, internship preparation, job-readiness activities or business support after the training.",
       ],
@@ -380,7 +399,7 @@ const KENYA = {
       ],
       eligibility: [
         "Be a person with a disability",
-        "Be aged 18 to 33 at the time of application",
+        "Be aged 18–33 years at the time of application",
         "Have a bachelor's degree",
         "Live in Kenya",
         "Be able to attend in person at NITA Nairobi or NITA Athi River for the full nine months",
@@ -428,7 +447,7 @@ const KENYA = {
         "Take part in follow-up surveys",
       ],
       eligibility: [
-        "Be a person with a disability aged 18 to 33 at the time of application and living in Kenya",
+        "Be a person with a disability aged 18–34 years at the time of application and living in Kenya",
         "Hold a diploma",
         "Be able to read and write in English and have basic numeracy",
         "Have regular access to a laptop or computer and the internet",
@@ -462,7 +481,7 @@ const KENYA = {
       location: ["Participants must be based in Nairobi and its environs. The in-person sessions are in Nairobi, and applicants must be able to attend them."],
       dates: ["Expected to start in March 2027."],
       eligibility: [
-        "Be a person with a disability aged 18 to 45 at the time of application and living in Kenya",
+        "Be a person with a disability aged 18–40 years at the time of application and living in Kenya",
         "Have a business idea or an early-stage business",
         "Be able to attend the in-person sessions in Nairobi and complete the online learning",
       ],
@@ -473,11 +492,11 @@ const KENYA = {
     {
       question: "Who can apply?",
       answerByPathway: {
-        PHYSICAL_ACADEMY: ["Young women and men with disabilities who live in Kenya, are aged 18 to 33 when they apply and meet the other criteria under Who can apply. Women with disabilities are strongly encouraged to apply."],
-        VIRTUAL_ACADEMY: ["Young women and men with disabilities who live in Kenya, are aged 18 to 33 when they apply and meet the other criteria under Who can apply. Women with disabilities are strongly encouraged to apply."],
-        DIGITAL_ENTREPRENEURSHIP: ["Young women and men with disabilities who live in Kenya, are aged 18 to 45 when they apply and meet the other criteria under Who can apply. Women with disabilities are strongly encouraged to apply."],
+        PHYSICAL_ACADEMY: ["Young women and men with disabilities who live in Kenya, are aged 18–33 years at the time of application and meet the other criteria under Who can apply. Women with disabilities are strongly encouraged to apply."],
+        VIRTUAL_ACADEMY: ["Young women and men with disabilities who live in Kenya, are aged 18–34 years at the time of application and meet the other criteria under Who can apply. Women with disabilities are strongly encouraged to apply."],
+        DIGITAL_ENTREPRENEURSHIP: ["Young women and men with disabilities who live in Kenya, are aged 18–40 years at the time of application and meet the other criteria under Who can apply. Women with disabilities are strongly encouraged to apply."],
       },
-      answer: ["Young women and men with disabilities who live in Kenya and meet the eligibility criteria for their chosen pathway: aged 18 to 33 when they apply for the physical and virtual academies, and 18 to 45 for Digital Entrepreneurship. Women with disabilities are strongly encouraged to apply."],
+      answer: ["Young women and men with disabilities who live in Kenya and meet the eligibility criteria for their chosen pathway: aged 18–33 years for the physical academy, 18–34 years for the virtual academy and 18–40 years for Digital Entrepreneurship, at the time of application. Women with disabilities are strongly encouraged to apply."],
     },
     {
       question: "Can I apply for more than one pathway in a single application?",
@@ -578,7 +597,7 @@ const NIGERIA = {
         "Take part in follow-up surveys after you finish, so we can learn how the programme helped you",
       ],
       eligibility: [
-        "Be aged 18–33 at the time of application",
+        "Be aged 18–33 years at the time of application",
         "Be a person with a disability",
         "Be available to attend training in person for the full nine months at either the Lagos or Kano academy",
         "Show an interest in a career in IT and technology",
@@ -627,7 +646,7 @@ const NIGERIA = {
         "Take part in follow-up surveys",
       ],
       eligibility: [
-        "Be aged 18–33 at the time of application",
+        "Be aged 18–34 years at the time of application",
         "Be a person with a disability",
         "Be available for the full four months of online training, about 13 hours a week for 16 weeks",
         "Own or have regular access to a digital device, such as a laptop or tablet, and the internet",
@@ -674,7 +693,7 @@ const NIGERIA = {
         "Support with referrals to internship and job placement opportunities where available",
       ],
       eligibility: [
-        "Be aged 18–45 at the time of application",
+        "Be aged 18–40 years at the time of application",
         "Be a person with a disability",
         "Be available for the full three months of training, in person and online",
         "Show an interest in starting a business or growing an existing business using digital technology",
@@ -786,7 +805,7 @@ const ZAMBIA = {
         "Support with referrals to internship and job placement opportunities where available",
       ],
       eligibility: [
-        "Be aged 18–33 at the time of application",
+        "Be aged 18–33 years at the time of application",
         "Be a person with a disability",
         "Be available to attend training for the full period, from April to December 2027",
         "Show an interest in a career in IT and technology",
@@ -833,7 +852,7 @@ const ZAMBIA = {
         "Selected applicants will be told which intake they join.",
       ],
       eligibility: [
-        "Be aged 18–33 at the time of application",
+        "Be aged 18–34 years at the time of application",
         "Be a person with a disability",
         "Have access to a laptop, iPad, Android phone or iPhone",
         "Be available to attend training for the full four months",
@@ -868,7 +887,7 @@ const ZAMBIA = {
         "Selected applicants will be told which intake they join.",
       ],
       eligibility: [
-        "Be aged 18–45 at the time of application",
+        "Be aged 18–40 years at the time of application",
         "Be a person with a disability",
         "Have access to a laptop, iPad, Android phone or iPhone",
         "Be available to attend the full training in your intake",

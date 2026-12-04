@@ -139,7 +139,7 @@ function getEarlyEligibilityFeedback(answers, selectedPathway, questions) {
     const { minAge: min, maxAge: max, maxAgeAt } = rules;
     // Some countries set the upper limit at the end of training rather than at application.
     const ageAtMaxCheck = maxAgeAt ? calculateAge(answers.DATE_OF_BIRTH, new Date(`${maxAgeAt}T00:00:00`)) : age;
-    const rangeText = maxAgeAt ? `${min}–${max} at the end of training (${formatMonthYear(maxAgeAt)})` : `${min}–${max} when applying`;
+    const rangeText = maxAgeAt ? `${min}–${max} at the end of training (${formatMonthYear(maxAgeAt)})` : `${min}–${max} years at the time of application`;
 
     if (age < min || ageAtMaxCheck > max) {
       if (!isEntrepreneurship) {

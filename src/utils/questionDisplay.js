@@ -49,7 +49,7 @@ export function resolveQuestionHelpText(question, answers = {}) {
     if (!rules) return "Enter your date of birth.";
     const end = rules.maxAgeAt
       ? ` at the end of training (${new Date(`${rules.maxAgeAt}T00:00:00`).toLocaleDateString("en-GB", { month: "long", year: "numeric" })})`
-      : "";
+      : " at the time of application";
     return `Age range for this pathway: ${rules.minAge}–${rules.maxAge} years${end}.`;
   }
 

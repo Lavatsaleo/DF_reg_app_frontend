@@ -15,7 +15,7 @@ import "./LandingSections.css";
 const ELIGIBILITY = [
   { icon: "bi-person-check", text: <>You have a <strong>disability</strong></> },
   { icon: "bi-geo-alt", text: <>You <strong>live in Ghana, Kenya, Nigeria or Zambia</strong></> },
-  { icon: "bi-calendar3", text: <>You are <strong>18 to 33 years old</strong>, or <strong>18 to 45</strong> for Digital Entrepreneurship</> },
+  { icon: "bi-calendar3", text: <>At the time of application, you are <strong>18 to 33 years old</strong> for the Physical Academy, <strong>18 to 34</strong> for the Virtual Academy, or <strong>18 to 40</strong> for Digital Entrepreneurship</> },
   { icon: "bi-phone", text: <>You can <strong>use a smartphone or computer</strong></> },
   { icon: "bi-journal-check", text: <>You have finished the <strong>school or college level</strong> your pathway asks for</> },
   { icon: "bi-hourglass-split", text: <>You can take part from the <strong>start to the end</strong> of the training</> },

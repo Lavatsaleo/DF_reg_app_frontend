@@ -8,7 +8,8 @@ export function SupportContact({ supportEmail }) {
   return <>email <a href={`mailto:${supportEmail}`}>{supportEmail}</a></>;
 }
 
-// Applicants who can't find the test email can ask for a new link (sent only to the address on file) or contact support.
+// Applicants who can't find the test email, or whose link expired, can ask once for a new link (sent only
+// to the address on file, valid for 24 hours) or contact support.
 function MissingLinkHelp({ reference, supportEmail }) {
   const [state, setState] = useState({ sending: false, message: "", error: "" });
 
@@ -30,11 +31,12 @@ function MissingLinkHelp({ reference, supportEmail }) {
 
   return (
     <div className="ss-status-help-block">
-      <h3 className="h6">Haven&apos;t received your test link?</h3>
+      <h3 className="h6">Haven&apos;t received your test link, or has it expired?</h3>
       {reference ? (
         <>
           <p className="mb-2">
             We can send a new link to the email address on your application. Any earlier link will stop working.
+            {" "}<strong>You can only ask for a new link once, and it works for 24 hours</strong>, so ask when you are ready to take the test.
           </p>
           <button type="button" className="btn ss-btn-outline" onClick={requestNewLink} disabled={state.sending}>
             <i className="bi bi-envelope-arrow-up" aria-hidden="true" /> {state.sending ? "Sending…" : "Send me a new link"}

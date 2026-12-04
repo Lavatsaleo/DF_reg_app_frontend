@@ -2507,6 +2507,107 @@ html:not(.ss-high-contrast) .ss-btn-muted {
   line-height: 1;
 }
 
+/* Timed test: countdown bar, part label, end-of-part screen and start rules. */
+.ss-skills-timer {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 0.85rem 1.1rem;
+  border-radius: 18px;
+  background: #050505;
+  color: #ffffff;
+}
+
+.ss-skills-timer div {
+  display: grid;
+}
+
+.ss-skills-timer span {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.78rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.ss-skills-timer strong {
+  font-size: 1.35rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.ss-skills-timer div:first-child strong {
+  color: var(--ss-yellow);
+  font-size: 1.9rem;
+}
+
+.ss-skills-timer.is-low {
+  background: #7f1d1d;
+}
+
+.ss-skills-timer.is-low div:first-child strong {
+  color: #ffffff;
+}
+
+.ss-skills-part-label {
+  margin: 0.25rem 0 0;
+  font-weight: 800;
+  color: #374151;
+}
+
+.ss-skills-question legend:focus {
+  outline: none;
+}
+
+.ss-skills-question legend:focus-visible,
+.ss-skills-part-break h3:focus-visible {
+  outline: 3px solid #050505;
+  outline-offset: 4px;
+}
+
+.ss-skills-part-break {
+  padding: 1.25rem;
+  border-radius: 22px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: #fff7df;
+}
+
+.ss-skills-part-break h3 {
+  font-weight: 900;
+  color: #050505;
+}
+
+.ss-skills-rules {
+  display: grid;
+  gap: 0.6rem;
+  padding-left: 1.2rem;
+  margin: 1rem 0 1.25rem;
+  line-height: 1.55;
+}
+
+.ss-high-contrast .ss-skills-timer,
+.ss-high-contrast .ss-skills-part-break {
+  background: #000 !important;
+  color: #fff !important;
+  border: 2px solid #fff !important;
+}
+
+.ss-high-contrast .ss-skills-part-break h3,
+.ss-high-contrast .ss-skills-part-label {
+  color: #fff !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ss-skills-progress span {
+    transition: none;
+  }
+}
+
 .ss-high-contrast .ss-skills-hero,
 .ss-high-contrast .ss-skills-card,
 .ss-high-contrast .ss-skills-result-card,
