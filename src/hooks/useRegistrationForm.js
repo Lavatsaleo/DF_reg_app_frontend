@@ -590,7 +590,11 @@ export function useRegistrationForm() {
   async function handleClearDraft() {
     const deleted = await discardPortalDraft();
     clearDraft();
-    setAnswers(selectedPathway ? { COURSE_APPLIED_FOR: selectedPathway.title } : {});
+    // Starting again keeps the course chosen on the country page.
+    setAnswers((previous) => ({
+      ...(selectedPathway ? { COURSE_APPLIED_FOR: selectedPathway.title } : {}),
+      ...(previous.PREFERRED_COURSE ? { PREFERRED_COURSE: previous.PREFERRED_COURSE } : {}),
+    }));
     setDocuments([]);
     setDocumentType("DISABILITY_DOCUMENT");
     setServerDraftReference("");

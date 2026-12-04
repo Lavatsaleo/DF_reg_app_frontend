@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { COUNTRY_PATHWAY_CONTENT } from "../data/countryPathwayContent";
+import { SOFT_SKILLS_BY_COUNTRY, getCourseApplyOptions } from "../data/courseApplyOptions";
 import "./CountryPathwayInfo.css";
 
 // A string is a paragraph, an array is a bulleted list, and {label, email} is a contact line.
@@ -96,7 +97,39 @@ function InfoTabs({ tabs, activeId, onChange }) {
   );
 }
 
-function ActionPanel({ countryContent, onContinue, onBackToPathways }) {
+// One button per course and training centre, so applicants see exactly what and where they apply for.
+function CourseApplyOptions({ options, softSkills, onChoose }) {
+  return (
+    <div className="df-apply-options">
+      <p className="df-apply-lead" id="df-apply-lead" tabIndex="-1">Choose the course and training centre you want to apply for. You can apply for one only.</p>
+      <ul aria-labelledby="df-apply-lead">
+        {options.map((option) => {
+          const label = `Apply for ${option.course} at ${option.institution}, ${option.place}${option.note ? `. ${option.note}` : ""}`;
+          return (
+            <li key={`${option.course}|${option.institution}|${option.place}`}>
+              <button type="button" className="df-apply-option" onClick={() => onChoose(option)} aria-label={label}>
+                <span className="df-apply-option-text" aria-hidden="true">
+                  <span className="df-apply-option-course">Apply for {option.course}</span>
+                  <span className="df-apply-option-meta">
+                    <i className="bi bi-building" /> {option.institution}
+                  </span>
+                  <span className="df-apply-option-meta">
+                    <i className="bi bi-geo-alt" /> {option.place}
+                  </span>
+                  {option.note && <span className="df-apply-option-note">{option.note}</span>}
+                </span>
+                <i className="bi bi-arrow-right df-apply-option-arrow" aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {softSkills && <p className="df-apply-softskills"><i className="bi bi-people" aria-hidden="true" /> {softSkills}</p>}
+    </div>
+  );
+}
+
+function ActionPanel({ countryContent, courseOptions, softSkills, onContinue, onBackToPathways }) {
   return (
     <aside className="df-info-aside" aria-labelledby="df-info-next-title">
       <div className="df-info-aside-card">
@@ -106,9 +139,13 @@ function ActionPanel({ countryContent, onContinue, onBackToPathways }) {
           First, you agree to how we use your information. Then you fill in the form. It takes about 10 to 15 minutes.
           You can save it and finish later.
         </p>
-        <button type="button" className="btn ss-btn-primary w-100" onClick={onContinue}>
-          Start my application <i className="bi bi-arrow-right" aria-hidden="true" />
-        </button>
+        {courseOptions.length > 0 ? (
+          <CourseApplyOptions options={courseOptions} softSkills={softSkills} onChoose={onContinue} />
+        ) : (
+          <button type="button" className="btn ss-btn-primary w-100" onClick={() => onContinue(null)}>
+            Start my application <i className="bi bi-arrow-right" aria-hidden="true" />
+          </button>
+        )}
         <p className="df-info-aside-hint">Not sure this is the right pathway? Go back and compare all three.</p>
         <button type="button" className="btn ss-btn-outline w-100" onClick={onBackToPathways}>
           <i className="bi bi-arrow-left" aria-hidden="true" /> Back to pathways
@@ -131,6 +168,7 @@ function CountryPathwayInfo({ pathway, country, onContinue, onChangeCountry, onB
   const countryContent = COUNTRY_PATHWAY_CONTENT[country] || { comingSoon: true };
   const content = countryContent.comingSoon ? null : countryContent.pathways?.[pathway.id];
   const [activeTab, setActiveTab] = useState("overview");
+  const courseOptions = content ? getCourseApplyOptions(country, pathway.id) : [];
 
   const tabs = content
     ? [
@@ -166,6 +204,20 @@ function CountryPathwayInfo({ pathway, country, onContinue, onChangeCountry, onB
           <p>
             {content?.summary || `Read about the ${pathway.title} in ${country} before you start your application.`}
           </p>
+          {courseOptions.length > 0 && (
+            <a
+              href="#df-info-next-title"
+              className="df-apply-jump"
+              onClick={(event) => {
+                event.preventDefault();
+                const target = document.getElementById("df-apply-lead");
+                target?.scrollIntoView({ behavior: "smooth", block: "start" });
+                target?.focus({ preventScroll: true });
+              }}
+            >
+              <i className="bi bi-arrow-down-circle" aria-hidden="true" /> Choose your course and apply
+            </a>
+          )}
         </div>
       </section>
 
@@ -182,7 +234,7 @@ function CountryPathwayInfo({ pathway, country, onContinue, onChangeCountry, onB
                     and locations, is coming soon. You can still continue with your application.
                   </p>
                   <div className="d-flex flex-wrap gap-2 mt-3">
-                    <button type="button" className="btn ss-btn-primary" onClick={onContinue}>
+                    <button type="button" className="btn ss-btn-primary" onClick={() => onContinue(null)}>
                       Start my application <i className="bi bi-arrow-right" aria-hidden="true" />
                     </button>
                     <button type="button" className="btn ss-btn-outline" onClick={onBackToPathways}>
@@ -265,7 +317,13 @@ function CountryPathwayInfo({ pathway, country, onContinue, onChangeCountry, onB
               </div>
             </div>
 
-            <ActionPanel countryContent={countryContent} onContinue={onContinue} onBackToPathways={onBackToPathways} />
+            <ActionPanel
+              countryContent={countryContent}
+              courseOptions={courseOptions}
+              softSkills={courseOptions.length > 0 ? SOFT_SKILLS_BY_COUNTRY[country] : null}
+              onContinue={onContinue}
+              onBackToPathways={onBackToPathways}
+            />
           </div>
         )}
       </section>

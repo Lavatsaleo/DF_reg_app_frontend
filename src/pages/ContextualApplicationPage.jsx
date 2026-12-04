@@ -9,6 +9,7 @@ import ElectronicSignature from "../components/ElectronicSignature";
 import RegistrationWizard from "../components/RegistrationWizard";
 import RightsContactsPanel from "../components/RightsContactsPanel";
 import { API_BASE_URL } from "../config/api";
+import { describeCourseChoice } from "../data/courseApplyOptions";
 import {
   PROGRAMME_COUNTRIES,
   buildContactSnapshot,
@@ -638,7 +639,11 @@ function ContextualApplicationPage({
         <CountryPathwayInfo
           pathway={selectedPathway}
           country={residenceCountry}
-          onContinue={() => moveToFlowStage("consent")}
+          onContinue={(courseOption) => {
+            // The course and training centre chosen on the country page; none for Digital Entrepreneurship.
+            onAnswerChange({ questionCode: "PREFERRED_COURSE" }, describeCourseChoice(courseOption));
+            moveToFlowStage("consent");
+          }}
           onChangeCountry={() => moveToFlowStage("country")}
           onBackToPathways={onBackToPathways}
         />

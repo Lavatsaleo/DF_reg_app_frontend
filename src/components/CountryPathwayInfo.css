@@ -324,3 +324,148 @@
   font-size: 0.9rem;
   color: var(--df-muted);
 }
+
+/* Course and training centre choices ("Apply for …" buttons) in the side panel. */
+.df-country-info .df-apply-options {
+  margin-top: 0.75rem;
+}
+
+.df-country-info .df-apply-lead {
+  margin: 0 0 0.6rem;
+  font-weight: 700;
+  color: var(--df-black);
+}
+
+.df-country-info .df-apply-options ul {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.df-country-info .df-apply-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.8rem 0.9rem;
+  border: 2px solid var(--df-black);
+  border-radius: 16px;
+  background: var(--df-yellow, #ffc81f);
+  color: var(--df-black);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.15s ease;
+}
+
+.df-country-info .df-apply-option:hover {
+  background: #ffd84d;
+  transform: translateY(-1px);
+}
+
+.df-country-info .df-apply-option:focus-visible {
+  outline: 3px solid var(--df-black);
+  outline-offset: 3px;
+}
+
+.df-country-info .df-apply-option-text {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.df-country-info .df-apply-option-course {
+  font-weight: 800;
+  font-size: 1rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.df-country-info .df-apply-option-meta {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.df-country-info .df-apply-option-meta .bi {
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+}
+
+.df-country-info .df-apply-option-note {
+  justify-self: start;
+  margin-top: 0.15rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 8px;
+  background: var(--df-black);
+  color: var(--df-white);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.df-country-info .df-apply-option-arrow {
+  flex: 0 0 auto;
+  font-size: 1.2rem;
+}
+
+.df-country-info .df-apply-softskills {
+  display: flex;
+  gap: 0.45rem;
+  margin: 0.75rem 0 0;
+  font-size: 0.88rem;
+  color: var(--df-muted);
+}
+
+/* A long list of choices must never run off the bottom of the screen while the panel is sticky. */
+@media (min-width: 992px) {
+  .df-country-info .df-info-aside {
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: var(--df-radius-lg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .df-country-info .df-apply-option,
+  .df-country-info .df-apply-option:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+.ss-high-contrast .df-country-info .df-apply-option {
+  background: #000 !important;
+  color: #fff !important;
+  border-color: #fff !important;
+}
+
+.ss-high-contrast .df-country-info .df-apply-option-note {
+  background: #fff !important;
+  color: #000 !important;
+}
+
+/* Phones and tablets: the choices sit below the tabs, so the hero links down to them. */
+.df-country-info .df-apply-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin-top: 0.75rem;
+  font-weight: 800;
+  color: var(--df-black);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (min-width: 992px) {
+  .df-country-info .df-apply-jump {
+    display: none;
+  }
+}
