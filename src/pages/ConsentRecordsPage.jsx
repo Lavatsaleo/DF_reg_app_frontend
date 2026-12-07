@@ -221,12 +221,12 @@ function ConsentRecord({ record }) {
   );
 }
 
-function SelectField({ label, value, onChange, children }) {
+function SelectField({ label, value, onChange, children, disabled = false }) {
   return (
     <label className="consent-filter-field">
       <span>{label}</span>
       <span className="consent-select">
-        <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <select value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled}>
           {children}
         </select>
         <i className="bi bi-chevron-down" aria-hidden="true" />
@@ -304,7 +304,9 @@ function ConsentDialog({ state, onClose, onPrint }) {
   );
 }
 
-function ConsentRecordsPage({ onBack, onSessionExpired }) {
+function ConsentRecordsPage({ staffUser, onBack, onSessionExpired }) {
+  // Country admins only see their own country; the API enforces this, the page just shows it.
+  const fixedCountry = staffUser?.role === "COUNTRY_ADMIN" ? staffUser.country || "" : "";
   const [tab, setTab] = useState(readTabFromHash);
   const [draftSearch, setDraftSearch] = useState("");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -468,7 +470,7 @@ function ConsentRecordsPage({ onBack, onSessionExpired }) {
             <button type="button" className="btn ss-btn-outline mb-3" onClick={onBack}>
               <i className="bi bi-arrow-left" aria-hidden="true" /> Back to staff workspace
             </button>
-            <span className="ss-small-label dark d-block">Super Admin</span>
+            <span className="ss-small-label dark d-block">{fixedCountry ? `Country admin · ${fixedCountry}` : "Super Admin"}</span>
             <h1>Consent records</h1>
             <p className="mb-0">Find and print signed consents, and follow up with people who asked for the consent to be explained.</p>
           </div>
@@ -548,9 +550,9 @@ function ConsentRecordsPage({ onBack, onSessionExpired }) {
               />
             </span>
           </label>
-          <SelectField label="Country" value={filters.country} onChange={(value) => updateFilter("country", value)}>
-            <option value="">All countries</option>
-            {data.countries.map((country) => <option key={country} value={country}>{country}</option>)}
+          <SelectField label="Country" value={fixedCountry || filters.country} onChange={(value) => updateFilter("country", value)} disabled={Boolean(fixedCountry)}>
+            {!fixedCountry && <option value="">All countries</option>}
+            {(fixedCountry ? [fixedCountry] : data.countries).map((country) => <option key={country} value={country}>{country}</option>)}
           </SelectField>
           <SelectField label="Pathway" value={filters.pathway} onChange={(value) => updateFilter("pathway", value)}>
             <option value="">All pathways</option>

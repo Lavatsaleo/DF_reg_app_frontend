@@ -15,13 +15,9 @@
 .df-dashboard-filters label { flex: 1; min-width: 170px; }
 .df-dashboard-filters label > span { display: block; font-size: .78rem; font-weight: 750; margin-bottom: 7px; color: var(--df-muted); }
 .df-dashboard-filters .form-select { min-height: 44px; border-color: var(--df-border); font-size: .92rem; }
-.df-data-mode { display: flex; background: var(--df-bg); padding: 4px; border-radius: 12px; }
-.df-data-mode button { border: 0; background: transparent; padding: 10px 15px; color: var(--df-black); border-radius: 9px; font-size: .85rem; font-weight: 700; }
-.df-data-mode button[aria-pressed="true"] { background: var(--df-yellow); }
 .df-dashboard-context { display: flex; justify-content: space-between; gap: 12px; margin: 24px 0 16px; font-size: .85rem; }
 .df-dashboard-context > span { font-weight: 700; }
 .df-dashboard-context small { color: var(--df-muted); }
-.df-demo-notice { display: flex; align-items: center; gap: 10px; padding: 14px 18px; margin-top: 16px; border: 1px solid var(--df-yellow); background: var(--df-soft-yellow); border-radius: 12px; font-size: .86rem; }
 .df-metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
 .df-metric { padding: 24px; background: var(--df-white); border: 1px solid var(--df-border); border-top: 4px solid var(--metric-colour); border-radius: 18px; }
 .df-metric.yellow { --metric-colour: var(--df-yellow); }
@@ -117,11 +113,9 @@
   .df-metric-top { align-items: start; }
   .df-metric-top i { display: none; }
   .df-dashboard-filters { padding: 16px; }
-  .df-demo-notice { flex-wrap: wrap; }
   .df-gender-card .df-card-heading { flex-direction: column; }
 }
 html.ss-high-contrast .df-dashboard-page { --df-bg: #000; --df-white: #000; --df-black: #fff; --df-muted: #fff; --df-border: #fff; --df-soft-yellow: #000; --df-soft-teal: #000; }
-html.ss-high-contrast .df-data-mode button[aria-pressed="true"] { color: #000; }
 /* Disclosure toggles and source links need a 24px+ target on touch screens. */
 .df-dashboard-page details > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .df-dashboard-page details > summary::before { content: "\25B8"; transition: transform .15s ease; }

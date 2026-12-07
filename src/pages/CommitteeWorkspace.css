@@ -132,6 +132,47 @@
   min-height: 32px;
 }
 
+/* Country admins: prompt to set up the first committee. */
+.committee-page .cw-setup-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 0 0 20px;
+  padding: 16px 18px;
+  background: var(--ss-soft, #fff4cc);
+  border: 2px solid var(--ss-yellow, #ffc81f);
+  border-radius: 12px;
+}
+
+.committee-page .cw-setup-strip > .bi {
+  font-size: 1.5rem;
+  line-height: 1;
+}
+
+.committee-page .cw-setup-strip > div {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.committee-page .cw-setup-strip .btn {
+  min-height: 44px;
+  white-space: normal;
+}
+
+@media (max-width: 575px) {
+  .committee-page .cw-setup-strip .btn {
+    width: 100%;
+  }
+}
+
+html.ss-high-contrast .committee-page .cw-setup-strip {
+  background: #ffffff;
+  border-color: #000000;
+}
+
 /* Tiles */
 .committee-page .cw-tile-grid {
   display: grid;
@@ -996,6 +1037,21 @@ html.ss-high-contrast .committee-page .cm-tag {
 .committee-account-action:focus-visible {
   outline: 3px solid var(--ss-black, #111);
   outline-offset: 3px;
+}
+
+/* Admins have more shortcuts: two per row, with Sign out across the bottom. */
+.committee-account-actions.has-many {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.committee-account-actions.has-many > .committee-account-action:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 380px) {
+  .committee-account-actions.has-many {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* When the header stacks and the card is wide, keep the buttons side by side. */

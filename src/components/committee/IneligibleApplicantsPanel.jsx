@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import { formatPathwayLabel } from "../../utils/displayLabels";
+import axios from "axios";
+import { API_BASE_URL } from "../../config/api";
+import ConfirmDialog from "../ConfirmDialog";
+import { formatPathwayLabel, formatStatusLabel } from "../../utils/displayLabels";
+import { getReviewState } from "../../utils/eligibilityReview";
 import "./CommitteeTables.css";
 
 const EMAIL_LABELS = {
@@ -9,42 +13,126 @@ const EMAIL_LABELS = {
   NO_EMAIL: "No email address",
 };
 
+const TEST_PATHWAYS = ["PHYSICAL_ACADEMY", "VIRTUAL_ACADEMY"];
+const MIN_NOTE_LENGTH = 10;
+
 function formatDate(value) {
   if (!value) return "";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
+function applicantLabel(applicant) {
+  return applicant.isAnonymized ? applicant.applicationReference || applicant.anonymousLabel : applicant.fullName;
+}
+
+function DecisionSummary({ applicant, decision }) {
+  if (decision === "CONTINUE") {
+    return TEST_PATHWAYS.includes(applicant.pathway) ? (
+      <>
+        <p>The application reopens. The applicant is emailed that, after review, they are eligible and can continue, with their <strong>Basic IT Skills Test link</strong> (it works for 3 days).</p>
+        <p>If they already completed the test, they go straight to committee review instead and the email says so.</p>
+      </>
+    ) : (
+      <p>The application reopens and goes to <strong>committee review</strong>. The applicant is emailed that, after review, they are eligible and can continue.</p>
+    );
+  }
+  return applicant.emailStatus === "SENT" ? (
+    <p>The application stays closed. The applicant was already emailed the reasons, so no new email is sent.</p>
+  ) : (
+    <p>The application stays closed. The applicant has <strong>not yet been told</strong> why, so the reasons are emailed to them now.</p>
+  );
+}
+
 /*
- * Applicants who are not eligible, kept out of committee review, with every reason in point form.
+ * Applicants the system found not eligible, with every reason. Admins and country admins review each
+ * one: continue the application (the applicant is emailed and can carry on) or terminate it.
  */
-function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, onOpenProfile }) {
+function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, onOpenProfile, canDecide = false, onDecided, onSessionExpired }) {
   const [pathway, setPathway] = useState("");
   const [source, setSource] = useState("");
+  const [reviewFilter, setReviewFilter] = useState(canDecide ? "PENDING" : "");
+  const [dialog, setDialog] = useState(null);
+  const [note, setNote] = useState("");
+  const [dialogError, setDialogError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const counts = useMemo(() => applicants.reduce((totals, applicant) => {
+    totals[getReviewState(applicant)] += 1;
+    return totals;
+  }, { PENDING: 0, TERMINATED: 0, CONTINUED: 0 }), [applicants]);
 
   const shown = useMemo(() => {
     const term = String(referenceTerm || "").trim().toLowerCase();
     return applicants.filter((applicant) =>
       (!pathway || applicant.pathway === pathway) &&
       (!source || applicant.source === source) &&
+      (!reviewFilter || getReviewState(applicant) === reviewFilter) &&
       (!term || [applicant.applicationReference, applicant.participantCode].some((value) => String(value || "").toLowerCase().includes(term)))
     );
-  }, [applicants, pathway, source, referenceTerm]);
+  }, [applicants, pathway, source, reviewFilter, referenceTerm]);
 
-  const removedCount = applicants.filter((applicant) => applicant.source === "REMOVED_FROM_COMMITTEE").length;
+  function openDecision(applicant, decision) {
+    setDialog({ applicant, decision });
+    setNote("");
+    setDialogError("");
+  }
+
+  function closeDecision() {
+    if (saving) return;
+    setDialog(null);
+  }
+
+  async function confirmDecision() {
+    if (note.trim().length < MIN_NOTE_LENGTH) {
+      setDialogError(`Write why you made this decision (at least ${MIN_NOTE_LENGTH} characters).`);
+      return;
+    }
+    setSaving(true);
+    setDialogError("");
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/api/committee/ineligible/${encodeURIComponent(dialog.applicant.id)}/review`,
+        { decision: dialog.decision, note: note.trim() }
+      );
+      setDialog(null);
+      onDecided?.(response.data?.message || "Decision saved.");
+    } catch (error) {
+      if (error.response?.status === 401) {
+        onSessionExpired?.();
+        return;
+      }
+      setDialogError(error.response?.data?.message || "The decision could not be saved. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const removedCount = applicants.filter((applicant) => applicant.source === "REMOVED_FROM_COMMITTEE" && getReviewState(applicant) === "PENDING").length;
+  const continuing = dialog?.decision === "CONTINUE";
 
   return (
     <section className="committee-section-card ct-card">
       <div className="committee-section-header with-filters">
         <div>
-          <span className="ss-small-label dark">Eligibility</span>
+          <span className="ss-small-label dark">Eligibility review</span>
           <h2>Applicants who are not eligible</h2>
           <p>
-            These applicants do not meet the pathway requirements and are kept out of committee review. Every reason is listed.
+            The system screened these applicants out. Every reason is listed. Open the profile to look at the full application,
+            then {canDecide ? "continue the application or terminate it" : "an admin decides whether to continue or terminate it"}.
             {removedCount > 0 && ` ${removedCount} ${removedCount === 1 ? "was" : "were"} taken out of committee review when their answers were checked against the current rules.`}
           </p>
         </div>
         <div className="ct-header-actions">
+          <label className="ct-inline-field">
+            <span>Review</span>
+            <select value={reviewFilter} onChange={(event) => setReviewFilter(event.target.value)}>
+              <option value="PENDING">To review ({counts.PENDING})</option>
+              <option value="CONTINUED">Continued ({counts.CONTINUED})</option>
+              <option value="TERMINATED">Terminated ({counts.TERMINATED})</option>
+              <option value="">All ({applicants.length})</option>
+            </select>
+          </label>
           <label className="ct-inline-field">
             <span>Pathway</span>
             <select value={pathway} onChange={(event) => setPathway(event.target.value)}>
@@ -68,8 +156,20 @@ function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, 
       {!shown.length ? (
         <div className="committee-empty-state compact">
           <i className="bi bi-check2-circle" aria-hidden="true" />
-          <h3>{applicants.length ? "No applicant matches these filters" : "No applicants are marked not eligible"}</h3>
-          <p>{applicants.length ? "Change the filters or clear the reference search." : "Applicants who do not meet a pathway requirement will be listed here with the reasons."}</p>
+          <h3>
+            {!applicants.length
+              ? "No applicants are marked not eligible"
+              : reviewFilter === "PENDING" && !counts.PENDING
+                ? "Every applicant has been reviewed"
+                : "No applicant matches these filters"}
+          </h3>
+          <p>
+            {!applicants.length
+              ? "Applicants who do not meet a pathway requirement will be listed here with the reasons."
+              : reviewFilter === "PENDING" && !counts.PENDING
+                ? "Choose Continued or Terminated under Review to see the decisions."
+                : "Change the filters or clear the reference search."}
+          </p>
         </div>
       ) : (
         <div className="ct-table-wrap" tabIndex={0} role="region" aria-label="Applicants who are not eligible">
@@ -82,40 +182,121 @@ function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, 
                 <th scope="col" className="ct-reasons-head">Reasons not eligible</th>
                 <th scope="col">How it was found</th>
                 <th scope="col">Applicant told</th>
+                <th scope="col" className="ct-decision-head">Decision</th>
               </tr>
             </thead>
             <tbody>
-              {shown.map((applicant) => (
-                <tr key={applicant.id}>
-                  <th scope="row">
-                    <strong>{applicant.isAnonymized ? applicant.applicationReference || applicant.anonymousLabel : applicant.fullName}</strong>
-                    {!applicant.isAnonymized && <small>{applicant.applicationReference}</small>}
-                    {canOpenProfile && onOpenProfile && (
-                      <button type="button" className="ct-link" onClick={() => onOpenProfile(applicant)}>Open profile</button>
-                    )}
-                  </th>
-                  <td>{formatPathwayLabel(applicant.pathway)}</td>
-                  <td>{applicant.country || "–"}</td>
-                  <td>
-                    <ul className="ct-reasons">
-                      {applicant.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-                    </ul>
-                  </td>
-                  <td>
-                    <strong>{applicant.sourceLabel}</strong>
-                    <small>{formatDate(applicant.decidedAt)}</small>
-                  </td>
-                  <td>
-                    <span className={`ct-email ct-email-${String(applicant.emailStatus || "none").toLowerCase()}`}>
-                      {EMAIL_LABELS[applicant.emailStatus] || "Not recorded"}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+              {shown.map((applicant) => {
+                const state = getReviewState(applicant);
+                return (
+                  <tr key={applicant.id}>
+                    <th scope="row">
+                      <strong>{applicantLabel(applicant)}</strong>
+                      {!applicant.isAnonymized && <small>{applicant.applicationReference}</small>}
+                      {canOpenProfile && onOpenProfile && (
+                        <button type="button" className="ct-link" onClick={() => onOpenProfile(applicant)}>
+                          Open profile<span className="visually-hidden"> of {applicantLabel(applicant)}</span>
+                        </button>
+                      )}
+                    </th>
+                    <td>{formatPathwayLabel(applicant.pathway)}</td>
+                    <td>{applicant.country || "–"}</td>
+                    <td>
+                      <ul className="ct-reasons">
+                        {applicant.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                      </ul>
+                    </td>
+                    <td>
+                      <strong>{applicant.sourceLabel}</strong>
+                      <small>{formatDate(applicant.decidedAt)}</small>
+                    </td>
+                    <td>
+                      {state === "CONTINUED" ? (
+                        <span className="ct-email ct-email-sent">Told they can continue</span>
+                      ) : (
+                        <span className={`ct-email ct-email-${String(applicant.emailStatus || "none").toLowerCase()}`}>
+                          {EMAIL_LABELS[applicant.emailStatus] || "Not recorded"}
+                        </span>
+                      )}
+                    </td>
+                    <td className="ct-decision-cell">
+                      {state !== "PENDING" && (
+                        <div className="ct-decision-record">
+                          <span className={`ct-decision-pill is-${state.toLowerCase()}`}>
+                            <i className={`bi ${state === "CONTINUED" ? "bi-arrow-right-circle" : "bi-x-circle"}`} aria-hidden="true" />
+                            {state === "CONTINUED" ? "Continued" : "Terminated"}
+                          </span>
+                          <small>
+                            {[applicant.review?.reviewedByName, formatDate(applicant.review?.reviewedAt)].filter(Boolean).join(" · ")}
+                          </small>
+                          {state === "CONTINUED" && applicant.currentStatus && (
+                            <small>Now: {formatStatusLabel(applicant.currentStatus)}</small>
+                          )}
+                          {applicant.review?.note && <p className="ct-decision-note">“{applicant.review.note}”</p>}
+                        </div>
+                      )}
+                      {canDecide && state === "PENDING" && (
+                        <div className="ct-decision-actions">
+                          <button type="button" className="btn ss-btn-primary btn-sm" onClick={() => openDecision(applicant, "CONTINUE")}>
+                            <i className="bi bi-arrow-right-circle" aria-hidden="true" /> Continue application
+                            <span className="visually-hidden"> for {applicantLabel(applicant)}</span>
+                          </button>
+                          <button type="button" className="btn ct-btn-terminate btn-sm" onClick={() => openDecision(applicant, "TERMINATE")}>
+                            <i className="bi bi-x-circle" aria-hidden="true" /> Terminate application
+                            <span className="visually-hidden"> for {applicantLabel(applicant)}</span>
+                          </button>
+                        </div>
+                      )}
+                      {canDecide && state === "TERMINATED" && (
+                        <button type="button" className="ct-link" onClick={() => openDecision(applicant, "CONTINUE")}>
+                          Continue instead<span className="visually-hidden"> for {applicantLabel(applicant)}</span>
+                        </button>
+                      )}
+                      {!canDecide && state === "PENDING" && (
+                        <span className="ct-decision-pill is-pending">Awaiting review</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(dialog)}
+        title={continuing ? "Continue this application?" : "Terminate this application?"}
+        confirmLabel={continuing ? "Continue and email the applicant" : "Terminate application"}
+        busy={saving}
+        busyLabel={continuing ? "Continuing…" : "Terminating…"}
+        error={dialogError}
+        focusCancel={!continuing}
+        onConfirm={confirmDecision}
+        onCancel={closeDecision}
+      >
+        {dialog && (
+          <>
+            <p>
+              <strong>{applicantLabel(dialog.applicant)}</strong>
+              {" · "}{formatPathwayLabel(dialog.applicant.pathway)}{dialog.applicant.country ? ` · ${dialog.applicant.country}` : ""}
+            </p>
+            <DecisionSummary applicant={dialog.applicant} decision={dialog.decision} />
+            <label className="ct-decision-field" htmlFor="ct-decision-note">
+              <span>Why? <small>(kept for staff, not sent to the applicant)</small></span>
+              <textarea
+                id="ct-decision-note"
+                rows={3}
+                maxLength={2000}
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                placeholder={continuing ? "e.g. Date of birth was typed wrongly; ID shows they are 31." : "e.g. Checked the application: the age is outside the range."}
+                required
+              />
+            </label>
+          </>
+        )}
+      </ConfirmDialog>
     </section>
   );
 }

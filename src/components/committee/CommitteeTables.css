@@ -309,3 +309,110 @@
   background: #fdecec;
   color: var(--ss-danger, #991b1b);
 }
+
+/* Eligibility review: continue or terminate a "not eligible" application. */
+.committee-page .ct-decision-head {
+  min-width: 210px;
+}
+
+.committee-page .ct-decision-actions {
+  display: grid;
+  gap: 8px;
+  min-width: 190px;
+}
+
+.committee-page .ct-decision-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  white-space: normal;
+  text-align: center;
+}
+
+.committee-page .ct-btn-terminate {
+  color: var(--ss-danger, #991b1b);
+  background: #ffffff;
+  border: 2px solid var(--ss-danger, #991b1b);
+  font-weight: 700;
+}
+
+.committee-page .ct-btn-terminate:hover,
+.committee-page .ct-btn-terminate:focus-visible {
+  color: #ffffff;
+  background: var(--ss-danger, #991b1b);
+}
+
+.committee-page .ct-decision-record {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.committee-page .ct-decision-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  background: #f3f4f6;
+}
+
+.committee-page .ct-decision-pill.is-continued {
+  background: #dcfce7;
+  color: var(--ss-success, #166534);
+}
+
+.committee-page .ct-decision-pill.is-terminated {
+  background: #fdecec;
+  color: var(--ss-danger, #991b1b);
+}
+
+.committee-page .ct-decision-pill.is-pending {
+  background: var(--ss-soft, #fff4cc);
+}
+
+.committee-page .ct-decision-note {
+  margin: 2px 0 0;
+  max-width: 260px;
+  font-size: 0.85rem;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.committee-page .ct-decision-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 0.5rem;
+  font-weight: 700;
+}
+
+.committee-page .ct-decision-field small {
+  font-weight: 400;
+}
+
+.committee-page .ct-decision-field textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 10px 12px;
+  border: 2px solid #111111;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.committee-page .ct-decision-field textarea:focus-visible {
+  outline: 3px solid var(--ss-yellow, #ffc81f);
+  outline-offset: 2px;
+}
+
+html.ss-high-contrast .committee-page .ct-btn-terminate,
+html.ss-high-contrast .committee-page .ct-decision-pill {
+  background: #ffffff;
+  color: #000000;
+  border: 2px solid #000000;
+}

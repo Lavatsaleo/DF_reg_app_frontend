@@ -78,7 +78,7 @@ function staffView(session, requested = "committee") {
   if (!session?.token) return "staff-login";
   if (session.user?.role === "VIEWER") return "dashboard";
   if (requested === "participants" && ["ADMIN", "COUNTRY_ADMIN"].includes(session.user?.role)) return "participants";
-  return requested === "dashboard" && session.user?.role === "ADMIN" ? "dashboard" : "committee";
+  return requested === "dashboard" && ["ADMIN", "COUNTRY_ADMIN"].includes(session.user?.role) ? "dashboard" : "committee";
 }
 
 function getInitialView() {
@@ -418,7 +418,7 @@ function App() {
       setCurrentView("staff-login");
       return;
     }
-    if (staffSession?.user?.role !== "ADMIN") {
+    if (!["ADMIN", "COUNTRY_ADMIN"].includes(staffSession?.user?.role)) {
       setCurrentView("committee");
       return;
     }
@@ -508,7 +508,8 @@ function App() {
     registration.submitResult?.status === "INELIGIBLE" ||
     registration.submitResult?.screeningStatus === "NOT_ELIGIBLE"
   );
-  const canViewConsentArchive = staffSession?.user?.role === "ADMIN";
+  // Country admins see the same pages as super admins, locked to their own country by the API.
+  const canViewConsentArchive = Boolean(staffSession?.token && ["ADMIN", "COUNTRY_ADMIN"].includes(staffSession?.user?.role));
   const canViewParticipants = Boolean(staffSession?.token && ["ADMIN", "COUNTRY_ADMIN"].includes(staffSession?.user?.role));
 
   return (
@@ -524,7 +525,7 @@ function App() {
         showStatusButton={showStatusButton}
         onShowCommittee={staffSession?.user?.role === "VIEWER" ? undefined : guarded(handleShowCommittee)}
         onShowDashboard={guarded(handleShowDashboard)}
-        showDashboardButton={Boolean(staffSession?.token && ["ADMIN", "VIEWER"].includes(staffSession?.user?.role))}
+        showDashboardButton={Boolean(staffSession?.token && ["ADMIN", "COUNTRY_ADMIN", "VIEWER"].includes(staffSession?.user?.role))}
         onShowConsents={guarded(handleShowConsents)}
         showConsentsButton={canViewConsentArchive}
         onShowParticipants={guarded(handleShowParticipants)}
@@ -581,9 +582,12 @@ function App() {
           onSessionExpired={handleSessionExpired}
           onManageAccess={handleShowAccessManagement}
           onShowParticipants={handleShowParticipants}
+          onShowDashboard={handleShowDashboard}
+          onShowConsents={canViewConsentArchive ? handleShowConsents : undefined}
         />
       ) : currentView === "consents" ? (
         <ConsentRecordsPage
+          staffUser={staffSession?.user}
           onBack={handleShowCommittee}
           onSessionExpired={handleSessionExpired}
         />

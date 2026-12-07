@@ -1114,6 +1114,8 @@ html.ss-high-contrast .df-site-footer-lockup {
 /* Confirmation dialog (replaces browser pop-ups so focus moves into it). */
 .df-confirm-dialog {
   width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
   padding: 1.5rem;
   border: 2px solid #111111;
   border-radius: 14px;

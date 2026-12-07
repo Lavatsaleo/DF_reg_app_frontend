@@ -53,7 +53,8 @@ function Metric({ label, value, note, icon, tone }) {
   return <article className={`df-metric ${tone}`}><div className="df-metric-top"><span>{label}</span><i className={`bi ${icon}`} aria-hidden="true" /></div><strong>{value}</strong><p>{note}</p></article>;
 }
 export default function ApplicationDashboardPage({ staffUser, token, onStaffLogout, onSessionExpired, onShowCommittee }) {
-  const fixedCountry = staffUser?.role === 'VIEWER' ? staffUser.country || '' : '';
+  // Country admins and country viewers are locked to one country; the API enforces the same rule.
+  const fixedCountry = ['VIEWER', 'COUNTRY_ADMIN'].includes(staffUser?.role) ? staffUser.country || '' : '';
   const [country, setCountry] = useState(fixedCountry);
   const [month, setMonth] = useState('');
   const [sex, setSex] = useState('');
@@ -61,7 +62,6 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
   const [trendView, setTrendView] = useState('monthly');
   const [tip, setTip] = useState(null);
   const tooltip = { show: setTip, hide: () => setTip(null) };
-  const [mode, setMode] = useState('live');
   const [refresh, setRefresh] = useState(0);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -91,7 +91,7 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
     async function load() {
       setLoading(true); setError('');
       try {
-        const r = await axios.get(`${API_BASE_URL}/api/dashboard`, { params: { country, month, sex, mode }, signal: controller.signal, headers: { Authorization: `Bearer ${token}` } });
+        const r = await axios.get(`${API_BASE_URL}/api/dashboard`, { params: { country, month, sex }, signal: controller.signal, headers: { Authorization: `Bearer ${token}` } });
         if (!controller.signal.aborted) setData(r.data);
       } catch (e) {
         if (controller.signal.aborted) return;
@@ -102,7 +102,7 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
     }
     void load();
     return () => controller.abort();
-  }, [country, month, sex, mode, refresh, token, onSessionExpired]);
+  }, [country, month, sex, refresh, token, onSessionExpired]);
   const scopeCountries = fixedCountry ? [fixedCountry] : COUNTRIES;
   const visibleCountries = country ? [country] : scopeCountries;
   const total = data?.totals.applications || 0;
@@ -110,7 +110,7 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
   const split = splitByGender && !sex;
   return <main id="main-content" className="df-dashboard-page">
     <div className="df-dashboard-shell">
-      <header className="df-dashboard-header"><div><span className="df-dashboard-eyebrow">Digital Futures / programme insights</span><h1>Application dashboard<span>.</span></h1><p>Understand who is applying, where they live and how reach is growing.</p></div><div className="df-dashboard-user"><span>{staffUser?.fullName}</span><small>{staffUser?.role === 'ADMIN' ? 'Super Admin' : 'Dashboard user'} · {fixedCountry || 'All countries'}</small><div>{staffUser?.role === 'ADMIN' && <button type="button" className="btn ss-btn-outline" onClick={onShowCommittee}>Committee workspace</button>}<button type="button" className="btn ss-btn-outline" onClick={onStaffLogout}>Sign out</button></div></div></header>
+      <header className="df-dashboard-header"><div><span className="df-dashboard-eyebrow">Digital Futures / programme insights</span><h1>Application dashboard<span>.</span></h1><p>Understand who is applying, where they live and how reach is growing.</p></div><div className="df-dashboard-user"><span>{staffUser?.fullName}</span><small>{staffUser?.role === 'ADMIN' ? 'Super Admin' : staffUser?.role === 'COUNTRY_ADMIN' ? 'Country admin' : 'Dashboard user'} · {fixedCountry || 'All countries'}</small><div>{['ADMIN', 'COUNTRY_ADMIN'].includes(staffUser?.role) && <button type="button" className="btn ss-btn-outline" onClick={onShowCommittee}>Committee workspace</button>}<button type="button" className="btn ss-btn-outline" onClick={onStaffLogout}>Sign out</button></div></div></header>
       {isAdmin && <div className="df-dashboard-tabs" role="tablist" aria-label="Dashboard sections" onKeyDown={onTabKeyDown}>
         <button type="button" role="tab" id="df-tab-insights" aria-controls="df-panel-insights" aria-selected={tab === 'insights'} tabIndex={tab === 'insights' ? 0 : -1} onClick={() => chooseTab('insights')}><i className="bi bi-bar-chart-line" aria-hidden="true" /> Programme insights</button>
         <button type="button" role="tab" id="df-tab-access" aria-controls="df-panel-access" aria-selected={tab === 'access'} tabIndex={tab === 'access' ? 0 : -1} onClick={() => chooseTab('access')}><i className="bi bi-shield-lock" aria-hidden="true" /> Access management</button>
@@ -121,20 +121,18 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
         <label><span>Application month</span><select className="form-select" value={month} onChange={e => setMonth(e.target.value)}><option value="">All months</option>{month && !data?.availableMonths.includes(month) && <option value={month}>{monthLabel(month)}</option>}{(data?.availableMonths || []).map(m => <option key={m} value={m}>{monthLabel(m)}</option>)}</select></label>
         <label><span>Gender</span><select className="form-select" value={sex} onChange={e => setSex(e.target.value)}><option value="">All genders</option>{SEXES.map(s => <option key={s}>{s}</option>)}</select></label>
         <button type="button" className="btn ss-btn-outline df-split-toggle" aria-pressed={split} disabled={Boolean(sex)} onClick={() => setSplitByGender(v => !v)}><i className={`bi ${split ? 'bi-check-circle-fill' : 'bi-gender-ambiguous'}`} aria-hidden="true" /> Split by gender{split && <span className="df-split-state">: on</span>}</button>
-        <div className="df-data-mode" role="group" aria-label="Data source"><button type="button" aria-pressed={mode === 'live'} onClick={() => { setMode('live'); setMonth(''); }}>Live data</button><button type="button" aria-pressed={mode === 'demo'} onClick={() => { setMode('demo'); setMonth(''); }}>Showcase data</button></div>
         <button type="button" className="btn ss-btn-outline" onClick={() => setRefresh(n => n + 1)} disabled={loading}><i className="bi bi-arrow-clockwise" aria-hidden="true" /> Refresh</button>
       </section>
-      {mode === 'demo' && <div className="df-demo-notice" role="status"><i className="bi bi-stars" aria-hidden="true" /><strong>Showcase mode</strong> Illustrative data only. These figures are not real applications and are never saved to the database.</div>}
       {error && <div className="alert ss-alert-error" role="alert">{error}</div>}
       {loading ? <div className="df-dashboard-loading" role="status"><span className="spinner-border" aria-hidden="true" /><p>Loading application insights…</p></div> : data && <>
-        <div className="df-dashboard-context"><span>{country || 'All programme countries'} · {month ? monthLabel(month) : 'All application months'} · {sex ? `${sex} applicants` : 'All genders'}</span><small>{data.dataMode === 'demo' ? 'Illustrative dataset' : 'Live application records'} · Updated {new Date(data.generatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>
+        <div className="df-dashboard-context"><span>{country || 'All programme countries'} · {month ? monthLabel(month) : 'All application months'} · {sex ? `${sex} applicants` : 'All genders'}</span><small>Live application records · Updated {new Date(data.generatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>
         <section className="df-metric-grid" aria-label="Application indicators">
           <Metric label="People applied" value={number(total)} note="Submitted application records; excludes drafts" icon="bi-people" tone="yellow" />
           <Metric label="Initially eligible" value={number(data.totals.eligible)} note={`${total ? Math.round(data.totals.eligible / total * 100) : 0}% of applications in this view`} icon="bi-person-check" tone="teal" />
           <Metric label="ICT tests completed" value={number(data.totals.skillsTestCompleted)} note={data.totals.averageTestScore === null ? 'No submitted test results yet' : `${data.totals.averageTestScore}% average test score`} icon="bi-laptop" tone="green" />
           <Metric label="Shortlisted / enrolled" value={number(data.totals.shortlisted)} note="Approved for enrolment or enrolled" icon="bi-award" tone="orange" />
         </section>
-        {total === 0 && <div className="df-empty-state"><h2>No applications in this view</h2><p>Change the country, month or gender, or choose Showcase data to demonstrate the dashboard.</p></div>}
+        {total === 0 && <div className="df-empty-state"><h2>No applications in this view</h2><p>Change the country, month or gender to see other applications.</p></div>}
         <GenderCard data={data} tooltip={tooltip} />
         {split && <div className="df-split-notice"><GenderLegend /><small>Charts below are split by gender (the map shows totals). Hover or focus a bar for exact counts.</small></div>}
         <section className="df-dashboard-card df-trend-card"><div className="df-card-heading"><div><span>Application momentum</span><h2>Applications over time</h2><p>Monthly submissions{split ? ', one line per gender' : ''}. Switch to the running total to see overall growth.</p></div><i className="bi bi-graph-up" aria-hidden="true" /></div>{data.monthly.length ? <ApplicationTrendChart monthly={data.monthly} split={split} view={trendView} onViewChange={setTrendView} /> : <p className="df-chart-note">No monthly activity to display.</p>}<p className="df-chart-note">Submission month (UTC). Months with no applications are shown as zero.{month ? ' Clear the month filter to see the full trend.' : ''}</p></section>

@@ -8,6 +8,7 @@ import PasswordFields from "../components/PasswordFields";
 import { getPasswordPairProblem } from "../utils/passwordRules";
 import ReviewRankingTable from "../components/committee/ReviewRankingTable";
 import IneligibleApplicantsPanel from "../components/committee/IneligibleApplicantsPanel";
+import { getReviewState } from "../utils/eligibilityReview";
 import "./CommitteeDashboardPage.css";
 import "./CommitteeWorkspace.css";
 
@@ -1492,7 +1493,7 @@ function ReviewPanel({
   );
 }
 
-function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessionExpired, onManageAccess, onShowParticipants }) {
+function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessionExpired, onManageAccess, onShowParticipants, onShowDashboard, onShowConsents }) {
   const [overview, setOverview] = useState(null);
   const [members, setMembers] = useState([]);
   const [assignments, setAssignments] = useState([]);
@@ -1535,7 +1536,8 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
   const countries = overview?.countries || COUNTRY_OPTIONS;
   const canManageCommittee = ["ADMIN", "COUNTRY_ADMIN", "COMMITTEE_CHAIRPERSON"].includes(userRole);
   const canViewUnassignedApplicants = ["ADMIN", "COUNTRY_ADMIN", "COMMITTEE_CHAIRPERSON", "VIEWER"].includes(userRole);
-  const canViewSelectedReport = ["ADMIN", "COMMITTEE_CHAIRPERSON"].includes(userRole);
+  const canViewSelectedReport = ["ADMIN", "COUNTRY_ADMIN", "COMMITTEE_CHAIRPERSON"].includes(userRole);
+  const isProgrammeAdmin = ["ADMIN", "COUNTRY_ADMIN"].includes(userRole);
   const canReassignApplicants = canManageCommittee;
   const canViewDelivery = ["ADMIN", "COUNTRY_ADMIN"].includes(userRole);
   // Only super admins work across countries; everyone else is fixed to their own on the server.
@@ -2067,6 +2069,7 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
     ? countryFilter ? `Showing ${countryFilter}` : "Showing all countries"
     : currentUserCountry ? `Showing ${currentUserCountry}` : "Showing your assigned applicants";
 
+  const ineligiblePendingReview = ineligibleApplicants.filter((item) => getReviewState(item) === "PENDING").length;
   const sections = [
     {
       id: "review",
@@ -2106,11 +2109,14 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
       title: "Not eligible",
       icon: "bi-slash-circle",
       tone: "red",
-      count: ineligibleApplicants.length,
-      caption: ineligibleApplicants.some((item) => item.source === "REMOVED_FROM_COMMITTEE")
-        ? `${ineligibleApplicants.filter((item) => item.source === "REMOVED_FROM_COMMITTEE").length} taken out of review`
-        : "Kept out of committee review",
-      description: "Applicants who do not meet the pathway requirements, with every reason.",
+      count: ineligiblePendingReview,
+      caption: ineligiblePendingReview
+        ? `${plural(ineligiblePendingReview, "applicant", "applicants")} to review`
+        : `All reviewed · ${ineligibleApplicants.length} in total`,
+      description: isProgrammeAdmin
+        ? "Review applicants the system screened out, with every reason, and continue or terminate each application."
+        : "Applicants who do not meet the pathway requirements, with every reason.",
+      attention: isProgrammeAdmin && ineligiblePendingReview > 0,
       visible: canManageCommittee,
     },
     {
@@ -2156,6 +2162,17 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
     },
   ];
   const visibleSections = sections.filter((section) => section.visible);
+  // Country admins set up their country's first committee: prompt them until there is an active chairperson and member.
+  const activeMembers = members.filter((member) => member.isActive);
+  const hasActiveChair = activeMembers.some((member) => member.role === "CHAIRPERSON");
+  const hasActiveReviewer = activeMembers.some((member) => member.role === "MEMBER");
+  const showCommitteeSetup = userRole === "COUNTRY_ADMIN" && overview && !loading && (!hasActiveChair || !hasActiveReviewer);
+
+  function startCommitteeSetup() {
+    setMemberForm({ ...EMPTY_MEMBER_FORM, country: currentUserCountry, role: hasActiveChair ? "MEMBER" : "CHAIRPERSON", createLogin: true });
+    setShowAddMember(true);
+    openSection("members");
+  }
   const currentSection = visibleSections.find((section) => section.id === activeSection) || null;
 
   return (
@@ -2183,11 +2200,23 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
               </span>
             </div>
           </div>
-          <div className="committee-account-actions">
-            {["ADMIN", "COUNTRY_ADMIN"].includes(userRole) && onShowParticipants && (
+          <div className={`committee-account-actions ${isProgrammeAdmin ? "has-many" : ""}`}>
+            {isProgrammeAdmin && onShowParticipants && (
               <button type="button" className="committee-account-action is-primary" onClick={onShowParticipants}>
                 <i className="bi bi-people" aria-hidden="true" />
                 <span>Participants</span>
+              </button>
+            )}
+            {isProgrammeAdmin && onShowDashboard && (
+              <button type="button" className="committee-account-action" onClick={onShowDashboard}>
+                <i className="bi bi-bar-chart-line" aria-hidden="true" />
+                <span>Dashboard</span>
+              </button>
+            )}
+            {isProgrammeAdmin && onShowConsents && (
+              <button type="button" className="committee-account-action" onClick={onShowConsents}>
+                <i className="bi bi-file-earmark-check" aria-hidden="true" />
+                <span>Consents</span>
               </button>
             )}
             {userRole === "ADMIN" && onManageAccess && (
@@ -2277,6 +2306,25 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
             </span>
             <button type="button" className="cw-link-button" onClick={clearReferenceFilter}>
               Clear
+            </button>
+          </div>
+        )}
+
+        {showCommitteeSetup && currentSection?.id !== "members" && (
+          <div className="cw-setup-strip" role="status">
+            <i className="bi bi-person-plus" aria-hidden="true" />
+            <div>
+              <strong>Set up the {currentUserCountry || "country"} selection committee</strong>
+              <span>
+                {!hasActiveChair && !hasActiveReviewer
+                  ? "Add a chairperson first, then the committee members who will review applications. Give each of them a login so they can sign in."
+                  : !hasActiveChair
+                    ? "There is no active chairperson yet. Add one so the committee can coordinate reviews and verification."
+                    : "There are no active committee members yet. Add the people who will review applications."}
+              </span>
+            </div>
+            <button type="button" className="btn ss-btn-primary" onClick={startCommitteeSetup}>
+              {hasActiveChair ? "Add a committee member" : "Add the chairperson"}
             </button>
           </div>
         )}
@@ -2445,6 +2493,13 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
                   applicants={ineligibleApplicants}
                   referenceTerm={referenceFilter}
                   canOpenProfile={["ADMIN", "COUNTRY_ADMIN"].includes(userRole)}
+                  canDecide={isProgrammeAdmin}
+                  onSessionExpired={onSessionExpired}
+                  onDecided={(decisionMessage) => {
+                    setError("");
+                    setMessage(decisionMessage);
+                    loadCommitteeData();
+                  }}
                   onOpenProfile={(applicant) => {
                     window.history.pushState(null, "", `/staff/participants/${encodeURIComponent(applicant.id)}`);
                     window.dispatchEvent(new PopStateEvent("popstate"));
