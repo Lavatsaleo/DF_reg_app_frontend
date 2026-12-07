@@ -8,6 +8,7 @@ import PasswordFields from "../components/PasswordFields";
 import { getPasswordPairProblem } from "../utils/passwordRules";
 import ReviewRankingTable from "../components/committee/ReviewRankingTable";
 import IneligibleApplicantsPanel from "../components/committee/IneligibleApplicantsPanel";
+import BulkTestLinkResend from "../components/committee/BulkTestLinkResend";
 import { getReviewState } from "../utils/eligibilityReview";
 import "./CommitteeDashboardPage.css";
 import "./CommitteeWorkspace.css";
@@ -2527,6 +2528,14 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
                     </div>
                   </section>
                 )
+              )}
+
+              {currentSection.id === "invitations" && !referenceTerm && (
+                <BulkTestLinkResend
+                  country={scopedCountry}
+                  onFinished={loadCommitteeData}
+                  onSessionExpired={onSessionExpired}
+                />
               )}
 
               {currentSection.id === "invitations" && (
