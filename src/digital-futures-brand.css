@@ -188,10 +188,18 @@ textarea:focus-visible,
 
 .df-nav-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
   gap: 0.65rem;
   min-width: 0;
+}
+
+/* Buttons keep their full width; when there are too many for one line they wrap to a second line
+   instead of squeezing over each other. */
+.df-nav-actions > .btn,
+.df-nav-actions > .ss-nav-chip {
+  flex-shrink: 0;
 }
 
 .ss-nav-chip,
@@ -222,7 +230,17 @@ textarea:focus-visible,
 }
 
 .df-nav-status {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.5rem;
   padding: 0.68rem 1rem !important;
+  white-space: nowrap;
+}
+
+.df-nav-status > .bi,
+.df-nav-icon > .bi {
+  flex: 0 0 auto;
+  line-height: 1;
 }
 
 .df-nav-icon {
@@ -1211,13 +1229,20 @@ legend {
     width: 44px;
     height: 44px;
     min-height: 44px;
+    flex: 0 0 44px;
     padding: 0 !important;
-    display: grid;
-    place-items: center;
+    justify-content: center;
   }
 
+  /* Icon only, but the label is still read out by screen readers. */
   .df-nav-status .df-nav-label {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .df-nav-icon {
@@ -1328,8 +1353,17 @@ legend {
     font-size: 0.88rem;
   }
 
+  /* Keep Check status and the staff shortcuts on phones, as icon buttons (the label is still read out). */
+  .df-nav-actions {
+    flex-wrap: wrap;
+  }
+
   .df-nav-status {
-    display: none;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    flex: 0 0 40px;
+    justify-content: center;
   }
 
   .df-home-hero {
@@ -1511,4 +1545,67 @@ legend {
   transition-duration: 0.01ms !important;
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
+}
+
+/* Email address answer: typed twice, with a "did you mean ...?" check for common misspellings. */
+.ss-email-answer .ss-email-again-label {
+  display: block;
+  margin: 1rem 0 0.35rem;
+  font-weight: 700;
+}
+
+.ss-email-again-help {
+  display: block;
+  font-weight: 400;
+  font-size: 0.9rem;
+  color: #4b5563;
+}
+
+.ss-email-suggestion {
+  margin-top: 0.6rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid #c2620a;
+  border-radius: 12px;
+  background: #fff6eb;
+}
+
+.ss-email-suggestion p {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0 0 0.6rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ss-email-suggestion p .bi { flex: 0 0 auto; margin-top: 0.15rem; }
+
+.ss-email-suggestion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.ss-email-suggestion-actions .btn {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.ss-email-mismatch,
+.ss-email-match {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.4rem 0 0;
+  font-weight: 600;
+}
+
+.ss-email-mismatch { color: #991b1b; }
+.ss-email-match { color: #166534; }
+
+html.ss-high-contrast .ss-email-suggestion {
+  background: #ffffff;
+  border-color: #000000;
 }

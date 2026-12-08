@@ -20,6 +20,7 @@ import {
   getInitials,
   getStageMeta,
 } from "../utils/participantDisplay";
+import { confirmEmailAsTyped, getEmailProblem, pendingEmailSuggestion } from "../utils/emailCheck";
 import "./Participants.css";
 
 const TABS = [
@@ -186,11 +187,109 @@ function OutcomeCard({ participantId, outcome, token, onSessionExpired }) {
  * Tabs
  * ------------------------------------------------------------------------- */
 
-function OverviewTab({ profile, token, onSessionExpired }) {
+/*
+ * Corrects a misspelled email address (only the email changes). For someone waiting for the Basic IT
+ * Skills Test, a new test link can be sent to the corrected address straight away.
+ */
+function EmailFixer({ participant, token, onSessionExpired, onChanged }) {
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState(participant.email || "");
+  const [resend, setResend] = useState(true);
+  const [state, setState] = useState({ busy: false, message: "", tone: "" });
+  const inputRef = useRef(null);
+  const waitingForTest = participant.status === "ELIGIBLE_PENDING_SKILLS_TEST";
+  const headers = { Authorization: `Bearer ${token}` };
+
+  function start() {
+    setValue(participant.email || "");
+    setResend(true);
+    setState({ busy: false, message: "", tone: "" });
+    setOpen(true);
+    window.requestAnimationFrame(() => inputRef.current?.focus());
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    const email = value.trim();
+    const problem = getEmailProblem(email);
+    const suggestion = pendingEmailSuggestion(email);
+    if (problem || suggestion) {
+      setState({ busy: false, message: problem || `Did you mean ${suggestion}? Correct it, or press Save again to keep ${email}.`, tone: "bad" });
+      if (suggestion) confirmEmailAsTyped(email);
+      inputRef.current?.focus();
+      return;
+    }
+    setState({ busy: true, message: "", tone: "" });
+    try {
+      await axios.patch(`${API_BASE_URL}/api/participants/${participant.id}/email`, { email }, { headers });
+      let message = "Email address updated.";
+      let tone = "good";
+      if (waitingForTest && resend && participant.applicationReference) {
+        try {
+          const response = await axios.post(
+            `${API_BASE_URL}/api/basic-skills-test/invitations/${encodeURIComponent(participant.applicationReference)}/send`,
+            {},
+            { headers }
+          );
+          if (response.data?.emailResult?.sent) message += " A new Basic IT Skills Test link was emailed to the new address.";
+          else { message += " The test link could not be sent; try again from Test invitations."; tone = "bad"; }
+        } catch (sendError) {
+          message += ` ${sendError.response?.data?.message || "The test link could not be sent."}`;
+          tone = "bad";
+        }
+      }
+      setOpen(false);
+      setState({ busy: false, message, tone });
+      onChanged(email);
+    } catch (requestError) {
+      if (requestError.response?.status === 401) { onSessionExpired(); return; }
+      setState({ busy: false, message: requestError.response?.data?.message || "The email address could not be changed.", tone: "bad" });
+    }
+  }
+
+  return (
+    <div className="pp-email-fix">
+      {!open ? (
+        <button type="button" className="pt-button" onClick={start}>
+          <i className="bi bi-pencil" aria-hidden="true" /> Fix email address
+        </button>
+      ) : (
+        <form onSubmit={save} noValidate>
+          <label htmlFor="pp-fix-email">Correct email address</label>
+          <p className="pp-email-fix-help">Only the email address changes. Confirm it with the applicant first, for example by phone.</p>
+          <input id="pp-fix-email" ref={inputRef} type="email" maxLength={254} autoComplete="off" value={value}
+            onChange={(event) => setValue(event.target.value)} aria-invalid={state.tone === "bad"} aria-describedby={state.message ? "pp-fix-email-msg" : undefined} />
+          {waitingForTest && (
+            <label className="pp-email-fix-check">
+              <input type="checkbox" checked={resend} onChange={(event) => setResend(event.target.checked)} />
+              <span>Send a new Basic IT Skills Test link to this address</span>
+            </label>
+          )}
+          <div className="pp-email-fix-actions">
+            <button type="submit" className="pt-button is-primary" disabled={state.busy}>{state.busy ? "Saving…" : "Save"}</button>
+            <button type="button" className="pt-button" onClick={() => setOpen(false)} disabled={state.busy}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {state.message && (
+        <p id="pp-fix-email-msg" className={state.tone === "bad" ? "pp-error-text" : "pp-ok-text"} role={state.tone === "bad" ? "alert" : "status"}>{state.message}</p>
+      )}
+    </div>
+  );
+}
+
+function OverviewTab({ profile, token, onSessionExpired, onEmailChanged }) {
   const p = profile.participant;
   const e = profile.eligibility;
   const H = Boolean(p.identityHidden);
   const disability = [p.disabilityType, p.otherDisabilityType].filter(Boolean).join(", ");
+  const verdict = e.staffReview?.decision === "CONTINUE"
+    ? { tone: "pass", icon: "bi-check-circle-fill", text: "Continued after a staff review" }
+    : e.needsCheck
+      ? { tone: "check", icon: "bi-search", text: "Needs a check by the programme team" }
+      : e.isEligible
+        ? { tone: "pass", icon: "bi-check-circle-fill", text: "Met the eligibility criteria" }
+        : { tone: "fail", icon: "bi-x-circle-fill", text: "Did not meet the eligibility criteria" };
   return (
     <div className="pp-overview">
       {profile.outcome && (
@@ -216,6 +315,7 @@ function OverviewTab({ profile, token, onSessionExpired }) {
           <Field label="Next of kin" hidden={H}>{[p.nextOfKinName, p.nextOfKinRelationship].filter(Boolean).join(" · ")}</Field>
           <Field label="Next of kin phone" hidden={H}>{p.nextOfKinPhone}</Field>
         </dl>
+        {!H && <EmailFixer participant={p} token={token} onSessionExpired={onSessionExpired} onChanged={onEmailChanged} />}
       </InfoCard>
 
       <InfoCard title="Location" icon="bi-geo-alt">
@@ -248,16 +348,26 @@ function OverviewTab({ profile, token, onSessionExpired }) {
         </dl>
       </InfoCard>
 
-      <InfoCard title="Eligibility check" icon="bi-clipboard-check" className={e.isEligible ? "is-pass" : "is-fail"}>
-        <p className={`pp-verdict ${e.isEligible ? "is-pass" : "is-fail"}`}>
-          <i className={`bi ${e.isEligible ? "bi-check-circle-fill" : "bi-x-circle-fill"}`} aria-hidden="true" />
-          {e.isEligible ? "Met the eligibility criteria" : "Did not meet the eligibility criteria"}
+      <InfoCard title="Eligibility check" icon="bi-clipboard-check" className={verdict.tone === "pass" ? "is-pass" : "is-fail"}>
+        <p className={`pp-verdict is-${verdict.tone}`}>
+          <i className={`bi ${verdict.icon}`} aria-hidden="true" />
+          {verdict.text}
         </p>
         <dl className="pp-fields">
           <Field label="Checked on">{formatDate(e.screenedAt)}</Field>
           <Field label="Duplicate check">{e.duplicateCheckStatus === "NO_MATCH" ? "No duplicate found" : formatStatusLabel(e.duplicateCheckStatus)}</Field>
-          {e.reason && <Field label="Reason" wide>{e.reason}</Field>}
-          {e.reasonCodes.length > 0 && <Field label="Criteria not met" wide><span className="pp-chips">{e.reasonCodes.map((code) => <span key={code} className="pp-chip">{formatStatusLabel(code)}</span>)}</span></Field>}
+          {e.staffReview && (
+            <Field label="Staff decision" wide>
+              {e.staffReview.decision === "CONTINUE" ? "Continued" : "Terminated"}
+              {[e.staffReview.reviewedByName, formatDate(e.staffReview.reviewedAt)].filter(Boolean).length ? ` by ${[e.staffReview.reviewedByName, formatDate(e.staffReview.reviewedAt)].filter(Boolean).join(", ")}` : ""}
+              {e.staffReview.note && <span className="pp-review-note">“{e.staffReview.note}”</span>}
+            </Field>
+          )}
+          {e.reasons?.length > 0 ? (
+            <Field label={e.staffReview?.decision === "CONTINUE" ? "What the system flagged" : e.needsCheck ? "To check" : "Reasons"} wide>
+              <ul className="pp-reason-list">{e.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+            </Field>
+          ) : e.reason && <Field label="Reason" wide>{e.reason}</Field>}
         </dl>
       </InfoCard>
     </div>
@@ -798,7 +908,14 @@ function ParticipantProfilePage({ participantId, token, onBack, onSessionExpired
         </div>
 
         <div className="pp-panel" role="tabpanel" id={`pp-panel-${tab}`} aria-labelledby={`pp-tab-${tab}`}>
-          {tab === "overview" && <OverviewTab profile={profile} token={token} onSessionExpired={onSessionExpired} />}
+          {tab === "overview" && (
+            <OverviewTab
+              profile={profile}
+              token={token}
+              onSessionExpired={onSessionExpired}
+              onEmailChanged={(email) => setProfile((current) => ({ ...current, participant: { ...current.participant, email } }))}
+            />
+          )}
           {tab === "forms" && <FormsTab forms={profile.forms} />}
           {tab === "skills" && <SkillsTab skillsTest={profile.skillsTest} />}
           {tab === "committee" && <CommitteeTab committee={profile.committee} registration={profile.registration} />}

@@ -8,9 +8,7 @@ import PasswordFields from "../components/PasswordFields";
 import { getPasswordPairProblem } from "../utils/passwordRules";
 import ReviewRankingTable from "../components/committee/ReviewRankingTable";
 import IneligibleApplicantsPanel from "../components/committee/IneligibleApplicantsPanel";
-import BulkTestLinkResend from "../components/committee/BulkTestLinkResend";
-import DraftReminderSend from "../components/committee/DraftReminderSend";
-import WaitingListCard from "../components/committee/WaitingListCard";
+import TestInvitationsSection from "../components/committee/TestInvitationsSection";
 import { getReviewState } from "../utils/eligibilityReview";
 import "./CommitteeDashboardPage.css";
 import "./CommitteeWorkspace.css";
@@ -882,6 +880,7 @@ function UnassignedApplicantCard({ applicant, onAssign, assigning }) {
             <span><i className="bi bi-telephone" aria-hidden="true" /> {applicant.contactNumber || "No phone"}</span>
           )}
           {test && <span><i className="bi bi-journal-check" aria-hidden="true" /> Test {test.score}/{test.maxScore} ({test.percentage}%)</span>}
+          {!test && applicant?.pathway === "DIGITAL_ENTREPRENEURSHIP" && <span><i className="bi bi-shop" aria-hidden="true" /> No test for this pathway</span>}
           <span><i className="bi bi-clock" aria-hidden="true" /> Ready {formatDate(applicant.updatedAt)}</span>
         </div>
       </div>
@@ -907,7 +906,7 @@ function ApplicantsWaitingPanel({ applicants, onAssignApplicant, assigningApplic
         <div>
           <span className="ss-small-label dark">Waiting for assignment</span>
           <h2>Applicants who need to be assigned</h2>
-          <p>These applicants have completed the Basic IT Skills Test but are not yet assigned to any committee member.</p>
+          <p>These applicants are ready for review but have no committee member yet: they finished the Basic IT Skills Test, or applied for Digital Entrepreneurship, which has no test.</p>
         </div>
         <button type="button" className="btn committee-primary-action" onClick={onAutoAssignAll} disabled={assigningAll}>
           <i className="bi bi-magic" aria-hidden="true" />
@@ -1175,84 +1174,6 @@ function SelectedParticipantsReport({
       )}
 
       {generatedAt && <p className="committee-report-generated">Generated {formatDate(generatedAt)}</p>}
-    </section>
-  );
-}
-
-function SkillsTestDeliveryPanel({ delivery, onResend, sendingReference }) {
-  const records = (delivery?.records || []).filter(
-    (row) => row.status !== "TEST_COMPLETED"
-  );
-  const failures = records.filter((row) =>
-    ["EMAIL_FAILED", "NOT_CREATED", "PENDING", "EXPIRED"].includes(row.status)
-  );
-
-  return (
-    <section className="committee-section-card committee-email-delivery-card">
-      <div className="committee-section-header">
-        <div>
-          <span className="ss-small-label dark">Email delivery</span>
-          <h2>Basic IT Skills Test invitations</h2>
-          <p>
-            {failures.length} invitation{failures.length === 1 ? "" : "s"} need attention.
-            An SMTP-accepted email may still go to spam or be delayed.
-          </p>
-        </div>
-      </div>
-      {records.length === 0 ? (
-        <p className="committee-empty-text">
-          There are no pending Basic IT Skills Test invitations in the latest results.
-        </p>
-      ) : (
-        <div className="committee-report-table-wrap">
-          <table className="committee-report-table committee-email-delivery-table">
-            <thead>
-              <tr>
-                <th>Application reference</th>
-                <th>Country</th>
-                <th>Recipient</th>
-                <th>Email status</th>
-                <th>Last sent</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {records.slice(0, 60).map((row) => (
-                <tr key={row.applicantId}>
-                  <td>{row.applicationReference}</td>
-                  <td>{row.country}</td>
-                  <td>{row.emailTo || "Email missing"}</td>
-                  <td>
-                    <strong>{formatCode(row.status, "Unknown")}</strong>
-                    {row.emailError && (
-                      <small>{row.emailError}</small>
-                    )}
-                  </td>
-                  <td>{row.sentAt ? formatDate(row.sentAt) : "Not sent"}</td>
-                  <td>
-                    {row.canResend && row.status !== "OPENED" && (
-                      <button
-                        type="button"
-                        className="btn committee-small-action"
-                        onClick={() => onResend(row)}
-                        disabled={!row.emailTo || sendingReference === row.applicationReference}
-                      >
-                        <i className="bi bi-envelope-arrow-up" aria-hidden="true" />
-                        {sendingReference === row.applicationReference ? " Sending..." : " Resend test email"}
-                      </button>
-                    )}
-                    {row.status === "OPENED" && <small>Link already opened</small>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className="committee-delivery-help">
-        {delivery?.note ||
-          "SENT confirms SMTP acceptance only. Ask applicants to check spam or junk and verify their application email address."}
-      </p>
     </section>
   );
 }
@@ -1586,7 +1507,6 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
   const [submittingReview, setSubmittingReview] = useState(false);
   const [resendingRegistrationId, setResendingRegistrationId] = useState("");
   const [skillsEmailDelivery, setSkillsEmailDelivery] = useState({ records: [], totals: {}, note: "" });
-  const [sendingTestEmailReference, setSendingTestEmailReference] = useState("");
   const [activeSection, setActiveSection] = useState(readSectionFromHash);
   const [countryFilter, setCountryFilter] = useState(readSavedCountryFilter);
   const [showAddMember, setShowAddMember] = useState(false);
@@ -2060,26 +1980,6 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
     }
   }
 
-  async function handleResendSkillsTestInvitation(row) {
-    if (!row.applicationReference) return;
-
-    setSendingTestEmailReference(row.applicationReference);
-    setMessage("");
-    setError("");
-
-    try {
-      const response = await axios.post(
-        `${API_BASE_URL}/api/basic-skills-test/invitations/${encodeURIComponent(row.applicationReference)}/send`
-      );
-      setMessage(response.data?.message || "Test invitation request processed.");
-      await loadCommitteeData();
-    } catch (sendError) {
-      handleApiError(sendError, "Unable to resend the Basic IT Skills Test invitation.");
-    } finally {
-      setSendingTestEmailReference("");
-    }
-  }
-
   async function handleResendParticipantRegistration(row) {
     const reference = row.applicationReference || row.participantCode || row.id;
     if (!reference) return;
@@ -2165,8 +2065,8 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
       icon: "bi-hourglass-split",
       tone: "orange",
       count: shownUnassigned.length,
-      caption: shownUnassigned.length ? "Completed the test, no reviewer yet" : referenceTerm ? "No match for this reference" : "Everyone has a reviewer",
-      description: "Assign applicants who finished the Basic IT Skills Test to a committee member.",
+      caption: shownUnassigned.length ? "Ready for review, no reviewer yet" : referenceTerm ? "No match for this reference" : "Everyone has a reviewer",
+      description: "Assign applicants who finished the Basic IT Skills Test, and Digital Entrepreneurship applicants (no test), to a committee member.",
       attention: shownUnassigned.length > 0,
       visible: canViewUnassignedApplicants && userRole !== "VIEWER",
     },
@@ -2191,8 +2091,12 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
       icon: "bi-envelope-paper",
       tone: "red",
       count: deliveryAttention,
-      caption: deliveryAttention ? `${plural(deliveryAttention, "email needs", "emails need")} attention` : `${deliveryRecords.length} waiting on applicants`,
-      description: "Check Basic IT Skills Test emails, resend failed or expired links, and remind people to finish their application.",
+      caption: deliveryAttention
+        ? `${plural(deliveryAttention, "link failed or expired", "links failed or expired")}`
+        : deliveryRecords.length
+          ? `${plural(deliveryRecords.length, "applicant has", "applicants have")} a link, test not taken yet`
+          : "Nobody waiting to take the test",
+      description: "See who is waiting to take the Basic IT Skills Test, fix failed emails and resend links, and remind people to finish their application.",
       attention: deliveryAttention > 0,
       visible: canViewDelivery,
     },
@@ -2517,7 +2421,7 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
                         <div className="committee-empty-state">
                           <i className="bi bi-inboxes" aria-hidden="true" />
                           <h3>No assignments yet</h3>
-                          <p>Add committee members, then run auto-assignment after applicants complete the Basic IT Skills Test.</p>
+                          <p>Add committee members for this country, then use Auto-assign under Waiting for a reviewer. Applicants are ready once they finish the Basic IT Skills Test; Digital Entrepreneurship applicants are ready as soon as they apply.</p>
                         </div>
                       ) : (
                         shownAssignments.map((assignment) => (
@@ -2589,34 +2493,26 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
                     <div className="committee-empty-state">
                       <i className="bi bi-check2-circle" aria-hidden="true" />
                       <h2>Nobody is waiting</h2>
-                      <p>Every applicant who has completed the Basic IT Skills Test has a reviewer.</p>
+                      <p>Every applicant who is ready for review (finished the Basic IT Skills Test, or applied for Digital Entrepreneurship) has a reviewer.</p>
                     </div>
                   </section>
                 )
               )}
 
-              {currentSection.id === "invitations" && !referenceTerm && (
-                <>
-                  <BulkTestLinkResend
-                    country={scopedCountry}
-                    onFinished={loadCommitteeData}
-                    onSessionExpired={onSessionExpired}
-                  />
-                  <DraftReminderSend country={scopedCountry} onSessionExpired={onSessionExpired} />
-                  <WaitingListCard country={scopedCountry} onSessionExpired={onSessionExpired} />
-                </>
-              )}
-
               {currentSection.id === "invitations" && (
-                referenceTerm && deliveryRecords.length === 0 ? (
-                  <ReferenceNoMatch reference={referenceFilter.trim()} what="test invitations" onClear={clearReferenceFilter} />
-                ) : (
-                <SkillsTestDeliveryPanel
+                <TestInvitationsSection
                   delivery={shownDelivery}
-                  onResend={handleResendSkillsTestInvitation}
-                  sendingReference={sendingTestEmailReference}
+                  country={scopedCountry}
+                  referenceTerm={referenceTerm}
+                  canOpenProfile={isProgrammeAdmin}
+                  canEditEmail={isProgrammeAdmin}
+                  onChanged={loadCommitteeData}
+                  onSessionExpired={onSessionExpired}
+                  onOpenProfile={(row) => {
+                    window.history.pushState(null, "", `/staff/participants/${encodeURIComponent(row.applicantId)}`);
+                    window.dispatchEvent(new PopStateEvent("popstate"));
+                  }}
                 />
-                )
               )}
 
               {currentSection.id === "selected" && (

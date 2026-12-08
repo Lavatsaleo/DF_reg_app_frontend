@@ -37,6 +37,9 @@ function DecisionSummary({ applicant, decision }) {
       <p>The application reopens and goes to <strong>committee review</strong>. The applicant is emailed that, after review, they are eligible and can continue.</p>
     );
   }
+  if (applicant.needsCheck) {
+    return <p>The application is closed as <strong>not eligible</strong>. The applicant has not been told anything yet, so they are emailed that, after checking their answers, the application cannot go forward.</p>;
+  }
   return applicant.emailStatus === "SENT" ? (
     <p>The application stays closed. The applicant was already emailed the reasons, so no new email is sent.</p>
   ) : (
@@ -109,6 +112,7 @@ function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, 
   }
 
   const removedCount = applicants.filter((applicant) => applicant.source === "REMOVED_FROM_COMMITTEE" && getReviewState(applicant) === "PENDING").length;
+  const checkCount = applicants.filter((applicant) => applicant.needsCheck).length;
   const continuing = dialog?.decision === "CONTINUE";
 
   return (
@@ -116,11 +120,13 @@ function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, 
       <div className="committee-section-header with-filters">
         <div>
           <span className="ss-small-label dark">Eligibility review</span>
-          <h2>Applicants who are not eligible</h2>
+          <h2>Applicants who are not eligible or need a check</h2>
           <p>
-            The system screened these applicants out. Every reason is listed. Open the profile to look at the full application,
-            then {canDecide ? "continue the application or terminate it" : "an admin decides whether to continue or terminate it"}.
-            {removedCount > 0 && ` ${removedCount} ${removedCount === 1 ? "was" : "were"} taken out of committee review when their answers were checked against the current rules.`}
+            The system screened these applicants out, or could not check some of their answers (for example no date of birth,
+            or education “Other”). Every reason is listed; answers to check start with “To check”. Open the profile to look at
+            the full application, then {canDecide ? "continue the application or terminate it" : "an admin decides whether to continue or terminate it"}.
+            {removedCount > 0 && ` ${removedCount} ${removedCount === 1 ? "was" : "were"} found not eligible when their answers were checked again against the current rules.`}
+            {checkCount > 0 && ` ${checkCount} ${checkCount === 1 ? "needs" : "need"} a check before they can go further.`}
           </p>
         </div>
         <div className="ct-header-actions">
@@ -147,7 +153,8 @@ function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, 
             <select value={source} onChange={(event) => setSource(event.target.value)}>
               <option value="">Any time</option>
               <option value="AT_APPLICATION">When they applied</option>
-              <option value="REMOVED_FROM_COMMITTEE">Taken out of committee review</option>
+              <option value="REMOVED_FROM_COMMITTEE">Found when re-checked</option>
+              <option value="NEEDS_CHECK">Needs a check</option>
             </select>
           </label>
         </div>
@@ -179,7 +186,7 @@ function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, 
                 <th scope="col">Applicant</th>
                 <th scope="col">Pathway</th>
                 <th scope="col">Country</th>
-                <th scope="col" className="ct-reasons-head">Reasons not eligible</th>
+                <th scope="col" className="ct-reasons-head">Reasons</th>
                 <th scope="col">How it was found</th>
                 <th scope="col">Applicant told</th>
                 <th scope="col" className="ct-decision-head">Decision</th>
@@ -213,6 +220,8 @@ function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, 
                     <td>
                       {state === "CONTINUED" ? (
                         <span className="ct-email ct-email-sent">Told they can continue</span>
+                      ) : applicant.needsCheck ? (
+                        <span className="ct-email ct-email-not_sent">Not told anything yet</span>
                       ) : (
                         <span className={`ct-email ct-email-${String(applicant.emailStatus || "none").toLowerCase()}`}>
                           {EMAIL_LABELS[applicant.emailStatus] || "Not recorded"}

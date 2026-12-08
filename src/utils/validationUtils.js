@@ -1,4 +1,5 @@
 import { resolveQuestionText } from "./questionDisplay";
+import { confirmationKey, emailsMatch, getEmailProblem, pendingEmailSuggestion } from "./emailCheck";
 
 function isEmpty(value) {
   return (
@@ -13,9 +14,10 @@ function normalizeQuestionText(question, answers) {
   return resolveQuestionText(question, answers);
 }
 
+// Only questions that ask for an address (not, say, "Can we contact you by email?").
 function isLikelyEmailQuestion(question) {
-  const text = `${question.questionCode || ""} ${question.questionText || ""}`.toLowerCase();
-  return question.responseType === "EMAIL" || text.includes("email");
+  return question.responseType === "EMAIL" ||
+    (["TEXT", undefined].includes(question.responseType) && /EMAIL/i.test(question.questionCode || ""));
 }
 
 function isLikelyPhoneQuestion(question) {
@@ -32,8 +34,21 @@ function isValidPersonName(value) {
   return /^(?=.*\p{L})[\p{L}\p{M}\s'.-]+$/u.test(String(value || "").trim());
 }
 
-function isValidEmail(value) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value).trim());
+/*
+ * What is wrong with an email answer: not a real address, a likely misspelling of a common provider
+ * the applicant has not answered yet, or a second entry ("type it again") that does not match.
+ */
+function getEmailAnswerProblem(question, value, answers) {
+  const problem = getEmailProblem(value);
+  if (problem) return problem;
+  const suggestion = pendingEmailSuggestion(value);
+  if (suggestion) return `Check your email address: did you mean ${suggestion}? Choose an answer below the box.`;
+  if (question.responseType === "EMAIL") {
+    const again = answers[confirmationKey(question.questionCode)];
+    if (!String(again || "").trim()) return "Type your email address again in the second box, to check it.";
+    if (!emailsMatch(value, again)) return "The two email addresses do not match. Check both boxes.";
+  }
+  return "";
 }
 
 function digitsOnly(value) {
@@ -142,9 +157,12 @@ export function validateAnswers({ questions, answers, isQuestionVisible }) {
       continue;
     }
 
-    if (isLikelyEmailQuestion(question) && !isValidEmail(value)) {
-      errors[question.questionCode] = "Enter a valid email address.";
-      continue;
+    if (isLikelyEmailQuestion(question)) {
+      const emailProblem = getEmailAnswerProblem(question, value, answers);
+      if (emailProblem) {
+        errors[question.questionCode] = emailProblem;
+        continue;
+      }
     }
 
     if (isLikelyPhoneQuestion(question) && !isValidCountryPhone(value, answers.COUNTRY)) {

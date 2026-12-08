@@ -3,6 +3,7 @@ import axios from "axios";
 import { API_BASE_URL } from "../config/api";
 import { groupQuestionsBySection, isQuestionVisible } from "../utils/formUtils";
 import { calculateFormProgress, validateAnswers } from "../utils/validationUtils";
+import { isValidEmailAddress } from "../utils/emailCheck";
 import { useLocalDraft } from "./useLocalDraft";
 import { clearAllDeviceDrafts, writeDeviceDraft } from "../utils/deviceDraftStorage";
 import { hasFinishedConsent } from "../utils/applicationProgress";
@@ -68,7 +69,7 @@ function getDigitsOnly(value) {
 
 // A portal draft is reopened later with a code sent to its email, so it needs a mobile number and an email.
 function hasEnoughInformationForPortalDraft({ answers }) {
-  return getDigitsOnly(answers?.CONTACT_NUMBER).length >= 7 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(answers?.EMAIL || "").trim());
+  return getDigitsOnly(answers?.CONTACT_NUMBER).length >= 7 && isValidEmailAddress(answers?.EMAIL);
 }
 
 export { DRAFT_STORAGE_PREFIX } from "../utils/deviceDraftStorage";

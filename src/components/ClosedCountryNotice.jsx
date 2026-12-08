@@ -1,6 +1,7 @@
 import { useState } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "../config/api";
+import { confirmEmailAsTyped, getEmailProblem, pendingEmailSuggestion } from "../utils/emailCheck";
 import "./ClosedCountryNotice.css";
 
 /*
@@ -24,7 +25,12 @@ function ClosedCountryNotice({ country, opensText, pathway, onChangeCountry, onB
     const email = form.email.trim();
     const phone = form.phone.trim();
     if (!email && !phone) next.contact = "Enter an email address or a phone number, or both.";
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) next.email = "Enter a valid email address, like name@example.com.";
+    const suggestion = email ? pendingEmailSuggestion(email) : null;
+    if (email && getEmailProblem(email)) next.email = getEmailProblem(email);
+    else if (suggestion) {
+      next.email = `Did you mean ${suggestion}? Correct it, or press Notify me again to keep ${email}.`;
+      confirmEmailAsTyped(email);
+    }
     const digits = phone.replace(/\D/g, "");
     if (phone && (digits.length < 9 || digits.length > 15)) next.phone = "Enter a valid phone number, for example 0971234567 or +260971234567.";
     if (!form.consent) next.consent = "Tick the box to agree that we may contact you.";

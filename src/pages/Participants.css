@@ -897,3 +897,26 @@ html.ss-high-contrast .pp-muted { color: #000; }
 .pp-outcome-feedback.is-ok { color: var(--tone-green); }
 .pp-outcome-feedback.is-bad { color: var(--tone-red); }
 .pp-decision-reason { margin: 10px 0 0; line-height: 1.5; }
+
+/* Correcting a misspelled email address on the profile. */
+.pp-email-fix { margin-top: 1rem; }
+.pp-email-fix form { display: grid; gap: .5rem; max-width: 34rem; }
+.pp-email-fix form > label { font-weight: 700; }
+.pp-email-fix input[type="email"] {
+  min-height: 44px;
+  padding: .5rem .75rem;
+  border: 2px solid var(--pt-ink, #111);
+  border-radius: 10px;
+  font: inherit;
+}
+.pp-email-fix input[type="email"]:focus-visible { outline: 3px solid var(--pt-yellow, #ffc81f); outline-offset: 2px; }
+.pp-email-fix-help { margin: 0; font-size: .9rem; color: #4b5563; }
+.pp-email-fix-check { display: flex; gap: .5rem; align-items: center; font-weight: 600; }
+.pp-email-fix-check input { width: 18px; height: 18px; flex: 0 0 auto; }
+.pp-email-fix-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.pp-ok-text { color: var(--tone-green, #166534); font-size: .9rem; font-weight: 700; margin: .5rem 0 0; }
+.pp-email-fix .pp-error-text { margin: .5rem 0 0; }
+.pp-verdict.is-check { color: #8a4500; }
+.pp-reason-list { margin: 0; padding-left: 1.1rem; font-weight: 600; }
+.pp-reason-list li + li { margin-top: .35rem; }
+.pp-review-note { display: block; margin-top: .25rem; font-weight: 400; font-style: italic; }

@@ -110,6 +110,8 @@
 
 /* The table scrolls sideways inside its card; the applicant and ranking columns stay in view. */
 .committee-page .ct-table-wrap {
+  /* Positioned, so screen-reader-only text in the cells is clipped here instead of widening the page. */
+  position: relative;
   max-height: 70vh;
   overflow: auto;
   border: 1px solid var(--ss-border, #e7dfbf);
@@ -310,9 +312,26 @@
   color: var(--ss-danger, #991b1b);
 }
 
-/* Eligibility review: continue or terminate a "not eligible" application. */
+/* Eligibility review: continue or terminate a "not eligible" application.
+   The decision column stays pinned on the right, so its buttons are visible without scrolling sideways. */
 .committee-page .ct-decision-head {
   min-width: 210px;
+}
+
+.committee-page .ct-ineligible-table .ct-decision-head,
+.committee-page .ct-ineligible-table .ct-decision-cell {
+  position: sticky;
+  right: 0;
+  box-shadow: -8px 0 10px -8px rgba(17, 17, 17, 0.35);
+}
+
+.committee-page .ct-ineligible-table .ct-decision-head {
+  z-index: 3;
+}
+
+.committee-page .ct-ineligible-table .ct-decision-cell {
+  z-index: 1;
+  background: #ffffff;
 }
 
 .committee-page .ct-decision-actions {
@@ -528,4 +547,272 @@ html.ss-high-contrast .committee-page .ct-bulk-bar span {
 .ct-waiting-counts strong {
   font-size: 1.25rem;
   margin-right: 4px;
+}
+
+/* Test invitations and reminders: tabs, link groups and the applicants table. */
+.committee-page .ct-invite-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 16px;
+  border-bottom: 2px solid var(--ss-border, #e7dfbf);
+}
+
+.committee-page .ct-invite-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  margin-bottom: -2px;
+  padding: 8px 16px;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: transparent;
+  color: var(--ss-ink, #111827);
+  font-weight: 700;
+}
+
+.committee-page .ct-invite-tab .bi {
+  flex: 0 0 auto;
+}
+
+.committee-page .ct-invite-tab.active {
+  border-bottom-color: var(--ss-black, #050505);
+}
+
+.committee-page .ct-invite-tab:hover {
+  background: var(--ss-soft, #fff8d6);
+}
+
+.committee-page .ct-invite-tab:focus-visible,
+.committee-page .ct-invite-group:focus-visible {
+  outline: 3px solid var(--ss-yellow, #ffc81f);
+  outline-offset: 2px;
+}
+
+.committee-page .ct-count.is-alert {
+  background: #b42318;
+  color: #fff;
+}
+
+.committee-page .ct-invite-notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-weight: 600;
+}
+
+.committee-page .ct-invite-notice.is-success {
+  background: #e8f5ec;
+  color: var(--ss-success, #166534);
+}
+
+.committee-page .ct-invite-notice.is-error {
+  background: #fdecec;
+  color: var(--ss-danger, #991b1b);
+}
+
+.committee-page .ct-invite-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+  gap: 10px;
+  margin: 16px 0 8px;
+}
+
+.committee-page .ct-invite-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 72px;
+  padding: 10px 14px;
+  border: 2px solid var(--ss-border, #e7dfbf);
+  border-left-width: 6px;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--ss-ink, #111827);
+  font-weight: 600;
+  text-align: left;
+}
+
+.committee-page .ct-invite-group-count {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.committee-page .ct-invite-group.is-failed { border-left-color: #b42318; }
+.committee-page .ct-invite-group.is-expired { border-left-color: #c2620a; }
+.committee-page .ct-invite-group.is-sent { border-left-color: #1d6fb8; }
+.committee-page .ct-invite-group.is-opened { border-left-color: #1f7a4d; }
+
+.committee-page .ct-invite-group.active {
+  border-color: var(--ss-black, #050505);
+  background: var(--ss-soft, #fff8d6);
+}
+
+.committee-page .ct-invite-help {
+  margin: 0 0 12px;
+  color: #4b5563;
+}
+
+.committee-page .ct-invite-table td,
+.committee-page .ct-invite-table th {
+  vertical-align: top;
+}
+
+.committee-page .ct-invite-email {
+  overflow-wrap: anywhere;
+}
+
+.committee-page .ct-invite-phone {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.committee-page .ct-invite-phone.is-alt {
+  display: flex;
+  font-weight: 400;
+}
+
+.committee-page .ct-invite-status {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #eef2f7;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.committee-page .ct-invite-status.is-failed { background: #fdecec; color: #991b1b; }
+.committee-page .ct-invite-status.is-expired { background: #fff1e0; color: #8a4500; }
+.committee-page .ct-invite-status.is-sent { background: #e6f0fa; color: #134f86; }
+.committee-page .ct-invite-status.is-opened { background: #e8f5ec; color: #166534; }
+
+.committee-page .ct-table small.ct-invite-error {
+  color: var(--ss-danger, #991b1b);
+  overflow-wrap: anywhere;
+}
+
+.committee-page .ct-invite-table .ct-decision-head,
+.committee-page .ct-invite-table .ct-decision-cell {
+  position: sticky;
+  right: 0;
+  min-width: 190px;
+  box-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.25);
+}
+
+.committee-page .ct-invite-table .ct-decision-cell {
+  z-index: 1;
+  background: #fff;
+}
+
+.committee-page .ct-invite-table .ct-decision-head {
+  z-index: 3;
+}
+
+.committee-page .ct-text-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 2px solid #111111;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 400;
+}
+
+.committee-page .ct-text-input:focus-visible {
+  outline: 3px solid var(--ss-yellow, #ffc81f);
+  outline-offset: 2px;
+}
+
+html.ss-high-contrast .committee-page .ct-invite-status,
+html.ss-high-contrast .committee-page .ct-invite-notice {
+  background: #ffffff;
+  color: #000000;
+  border: 2px solid #000000;
+}
+
+/* Keep the invitations table to the width of the card: long error messages wrap. */
+.committee-page .ct-invite-table {
+  width: 100%;
+}
+
+.committee-page .ct-invite-table td,
+.committee-page .ct-invite-table tbody th {
+  min-width: 150px;
+  max-width: 320px;
+}
+
+.committee-page .ct-invite-table .ct-decision-actions .btn {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+}
+
+/* Phones: each applicant becomes a card, so the action buttons do not cover the details. */
+@media (max-width: 640px) {
+  .committee-page .ct-invite-table,
+  .committee-page .ct-invite-table tbody,
+  .committee-page .ct-invite-table tr,
+  .committee-page .ct-invite-table th,
+  .committee-page .ct-invite-table td {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .committee-page .ct-invite-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .committee-page .ct-invite-table tr {
+    border-bottom: 3px solid var(--ss-border, #e7dfbf);
+  }
+
+  .committee-page .ct-invite-table th,
+  .committee-page .ct-invite-table td {
+    border: 0;
+    padding: 8px 14px;
+  }
+
+  .committee-page .ct-invite-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #4b5563;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  .committee-page .ct-invite-table .ct-decision-cell {
+    position: static;
+    box-shadow: none;
+    padding-bottom: 14px;
+  }
+
+  .committee-page .ct-invite-table .ct-decision-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .committee-page .ct-invite-table .ct-decision-actions .btn {
+    flex: 1 1 140px;
+  }
 }

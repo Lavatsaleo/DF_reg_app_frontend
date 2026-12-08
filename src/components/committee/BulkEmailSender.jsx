@@ -159,7 +159,9 @@ function BulkEmailSender({ endpoint, country = "", text, onFinished, onSessionEx
             disabled={!waiting || !status?.smtpConfigured || status?.otherRunInProgress}
           >
             <i className="bi bi-send" aria-hidden="true" />{" "}
-            {waiting > batch ? `${text.sendVerb} the next ${batch}` : `${text.sendVerb} ${plural(waiting, text.personOne, text.personMany)}`}
+            {!waiting
+              ? "Nobody to email"
+              : waiting > batch ? `${text.sendVerb} the next ${batch}` : `${text.sendVerb} ${plural(waiting, text.personOne, text.personMany)}`}
           </button>
         )}
         {waiting > batch && !running && (

@@ -7,11 +7,14 @@ export function hasFinishedConsent(answers) {
   return answers?.ENTRY_STAGE === "application";
 }
 
-// Anything chosen on the way to consent (country, consent answers), so leaving would lose something.
+// Chosen before the consent starts and quick to choose again, so leaving does not lose real work.
+const CHOSEN_BEFORE_CONSENT = ["COURSE_APPLIED_FOR", "APPLICATION_FORM_VERSION", "ENTRY_STAGE", "COUNTRY", "PREFERRED_COURSE"];
+
+// Something typed or signed in the consent, so leaving would lose real work.
 export function hasStartedBeforeConsent(answers) {
   if (!answers || hasFinishedConsent(answers)) return false;
   return Object.entries(answers).some(([code, value]) =>
-    !["COURSE_APPLIED_FOR", "APPLICATION_FORM_VERSION"].includes(code) &&
+    !CHOSEN_BEFORE_CONSENT.includes(code) &&
     value !== "" && value != null && !(Array.isArray(value) && value.length === 0)
   );
 }

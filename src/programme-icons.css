@@ -291,3 +291,8 @@
 .bi.bi-universal-access::before { -webkit-mask-image: url("assets/programme-icons/universal-access.png"); mask-image: url("assets/programme-icons/universal-access.png"); }
 .bi.bi-universal-access-circle::before { -webkit-mask-image: url("assets/programme-icons/universal-access.png"); mask-image: url("assets/programme-icons/universal-access.png"); }
 .bi.bi-volume-up::before { -webkit-mask-image: url("assets/programme-icons/speech-recognition.png"); mask-image: url("assets/programme-icons/speech-recognition.png"); }
+
+/* Icons never shrink inside a flex row, so the artwork cannot spill over the words next to it. */
+i.bi {
+  flex-shrink: 0;
+}

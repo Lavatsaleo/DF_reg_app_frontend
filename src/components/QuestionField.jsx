@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { confirmationKey, confirmEmailAsTyped, emailsMatch, getEmailProblem, pendingEmailSuggestion } from "../utils/emailCheck";
 import AccessibleDateOfBirthPicker from "./AccessibleDateOfBirthPicker";
 
 const COUNTRY_DIAL_CODES = {
@@ -167,6 +169,105 @@ function renderYearOfBirthNote(question, safeValue) {
   );
 }
 
+/*
+ * An email address, typed twice. A likely misspelling of a common provider ("gmial.com") is pointed
+ * out with a one-tap fix, or the applicant can say the address is correct as typed.
+ */
+function EmailAnswer({ question, value, answers, inputProps, invalidClass, hasError, onAnswerChange, voiceButton }) {
+  const [, setAnswered] = useState(0);
+  const againKey = confirmationKey(question.questionCode);
+  const againValue = getSafeValue(answers?.[againKey]);
+  const againQuestion = { ...question, questionCode: againKey };
+  const suggestion = pendingEmailSuggestion(value);
+  const problem = value ? getEmailProblem(value) : "";
+  const mismatch = Boolean(value && againValue && !problem && !emailsMatch(value, againValue));
+  const againId = `${question.questionCode}-again`;
+  const hintId = `${question.questionCode}-email-hint`;
+
+  // Typing in either box clears the error shown on the question.
+  function changeAgain(next) {
+    onAnswerChange(againQuestion, next);
+    onAnswerChange(question, value);
+  }
+
+  function acceptSuggestion() {
+    onAnswerChange(question, suggestion);
+    // The applicant typed the same misspelling twice: correct the second box too.
+    if (emailsMatch(againValue, value)) onAnswerChange(againQuestion, suggestion);
+  }
+
+  function keepAsTyped() {
+    confirmEmailAsTyped(value);
+    setAnswered((count) => count + 1);
+    onAnswerChange(question, value);
+  }
+
+  return (
+    <div className="ss-email-answer">
+      <input
+        {...inputProps}
+        aria-describedby={[inputProps["aria-describedby"], suggestion ? hintId : null].filter(Boolean).join(" ") || undefined}
+        className={`form-control ${invalidClass}`}
+        type="email"
+        inputMode="email"
+        value={value}
+        onChange={(event) => onAnswerChange(question, event.target.value)}
+        placeholder="name@gmail.com"
+        autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
+      />
+      {voiceButton}
+
+      {suggestion && (
+        <div id={hintId} className="ss-email-suggestion" role="status">
+          <p>
+            <i className="bi bi-question-circle" aria-hidden="true" />
+            <span>Did you mean <strong>{suggestion}</strong>?</span>
+          </p>
+          <div className="ss-email-suggestion-actions">
+            <button type="button" className="btn ss-btn-primary btn-sm" onClick={acceptSuggestion}>
+              Yes, use {suggestion}
+            </button>
+            <button type="button" className="btn ss-btn-outline btn-sm" onClick={keepAsTyped}>
+              No, {value.trim()} is correct
+            </button>
+          </div>
+        </div>
+      )}
+
+      <label className="form-label ss-email-again-label" htmlFor={againId}>
+        Type your email address again
+        <span className="ss-email-again-help">So we can check it is right. We send your codes, updates and results to this address.</span>
+      </label>
+      <input
+        id={againId}
+        className={`form-control ${mismatch ? "is-invalid" : ""}`}
+        type="email"
+        inputMode="email"
+        value={againValue}
+        onChange={(event) => changeAgain(event.target.value)}
+        autoComplete="email"
+        autoCapitalize="none"
+        spellCheck={false}
+        aria-required={inputProps["aria-required"]}
+        aria-invalid={mismatch ? "true" : "false"}
+        aria-describedby={mismatch && !hasError ? `${againId}-error` : inputProps["aria-describedby"]}
+      />
+      {mismatch && !hasError && (
+        <p id={`${againId}-error`} className="ss-email-mismatch" role="status">
+          <i className="bi bi-exclamation-circle" aria-hidden="true" /> The two email addresses do not match yet.
+        </p>
+      )}
+      {!mismatch && value && againValue && !problem && (
+        <p className="ss-email-match">
+          <i className="bi bi-check-circle" aria-hidden="true" /> The email addresses match.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function QuestionField({
   question,
   value,
@@ -274,19 +375,16 @@ function QuestionField({
 
   if (question.responseType === "EMAIL") {
     return (
-      <>
-        <input
-          {...commonInputProps}
-          className={`form-control ${invalidClass}`}
-          type="email"
-          inputMode={getInputMode(question)}
-          value={safeValue}
-          onChange={(event) => onAnswerChange(question, event.target.value)}
-          placeholder="name@example.com"
-          autoComplete={getAutocomplete(question)}
-        />
-        {voiceButton}
-      </>
+      <EmailAnswer
+        question={question}
+        value={safeValue}
+        answers={answers}
+        inputProps={commonInputProps}
+        invalidClass={invalidClass}
+        hasError={Boolean(error)}
+        onAnswerChange={onAnswerChange}
+        voiceButton={voiceButton}
+      />
     );
   }
 

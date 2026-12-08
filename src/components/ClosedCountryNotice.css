@@ -52,3 +52,9 @@
     width: 100%;
   }
 }
+
+/* Keep "(optional)" next to its label rather than pushed to the far edge by the site-wide label layout. */
+.df-closed-country .form-label {
+  justify-content: flex-start;
+  gap: 0.35rem;
+}

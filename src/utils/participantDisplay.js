@@ -3,6 +3,7 @@ import { formatPathwayLabel, formatStatusLabel } from "./displayLabels";
 
 export const STAGE_META = {
   review: { label: "Awaiting review", tone: "teal", icon: "bi-hourglass-split" },
+  "eligibility-check": { label: "Eligibility check", tone: "orange", icon: "bi-search" },
   "skills-test": { label: "Skills test", tone: "orange", icon: "bi-laptop" },
   selected: { label: "Selected", tone: "yellow", icon: "bi-stars" },
   verification: { label: "Verification", tone: "blue", icon: "bi-patch-check" },

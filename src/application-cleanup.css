@@ -22,7 +22,7 @@
 
 .df-clean-pathway-card .ss-highlight-list li {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
   gap: 0.55rem;
   color: var(--df-black);

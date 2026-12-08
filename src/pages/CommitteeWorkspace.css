@@ -361,6 +361,9 @@ html.ss-high-contrast .committee-page .cw-setup-strip {
 
 .committee-page .cw-section {
   display: grid;
+  /* One column no wider than the screen: wide tables scroll inside their own box instead of
+     stretching every card in the section off the edge of a phone. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   scroll-margin-top: 90px;
 }
@@ -930,7 +933,8 @@ html.ss-high-contrast .committee-page .cm-tag {
 
 /* "Signed in as" card in the workspace header: person on top, roomy stacked actions below. */
 .committee-hero {
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 360px);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+  align-items: center;
 }
 
 .committee-hero .committee-account-card {
@@ -997,28 +1001,37 @@ html.ss-high-contrast .committee-page .cm-tag {
 }
 
 .committee-account-action {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
   width: 100%;
+  min-width: 0;
   min-height: 48px;
-  padding: 10px 18px;
+  padding: 10px 14px;
   color: var(--ss-black, #111);
   background: #ffffff;
   border: 2px solid var(--ss-black, #111);
-  border-radius: 999px;
+  border-radius: 12px;
   font: inherit;
+  font-size: .95rem;
   font-weight: 800;
   line-height: 1.2;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
   transition: background-color .15s ease, color .15s ease;
 }
 
+.committee-account-action > .bi {
+  flex: 0 0 auto;
+  line-height: 1;
+}
+
 .committee-hero .committee-account-card .committee-account-action span {
   display: inline;
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
   color: inherit !important;
   font-weight: inherit;
 }
@@ -1048,7 +1061,8 @@ html.ss-high-contrast .committee-page .cm-tag {
   grid-column: 1 / -1;
 }
 
-@media (max-width: 380px) {
+/* A narrow card (phones): one shortcut per row so labels never squeeze against their icons. */
+@container (max-width: 340px) {
   .committee-account-actions.has-many {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -44,6 +44,7 @@ function AppNavbar({
               type="button"
               className={`btn df-nav-status ${isStatusPage ? "active" : ""}`}
               onClick={onCheckStatus}
+              title="Check status"
               aria-current={isStatusPage ? "page" : undefined}
             >
               <i className="bi bi-clipboard2-check" aria-hidden="true" />
@@ -56,6 +57,7 @@ function AppNavbar({
               type="button"
               className={`btn df-nav-status ${currentView === "participants" ? "active" : ""}`}
               onClick={onShowParticipants}
+              title="Participants"
               aria-current={currentView === "participants" ? "page" : undefined}
             >
               <i className="bi bi-people" aria-hidden="true" />
@@ -68,6 +70,7 @@ function AppNavbar({
               type="button"
               className={`btn df-nav-status ${isConsentsPage ? "active" : ""}`}
               onClick={onShowConsents}
+              title="Consents"
               aria-current={isConsentsPage ? "page" : undefined}
             >
               <i className="bi bi-file-earmark-check" aria-hidden="true" />
@@ -82,8 +85,9 @@ function AppNavbar({
           )}
 
           {showDashboardButton && (
-            <button type="button" className={`btn df-nav-status ${currentView === "dashboard" ? "active" : ""}`} onClick={onShowDashboard} aria-current={currentView === "dashboard" ? "page" : undefined}>
-              <i className="bi bi-bar-chart" aria-hidden="true" /> Dashboard
+            <button type="button" className={`btn df-nav-status ${currentView === "dashboard" ? "active" : ""}`} onClick={onShowDashboard} title="Dashboard" aria-current={currentView === "dashboard" ? "page" : undefined}>
+              <i className="bi bi-bar-chart" aria-hidden="true" />
+              <span className="df-nav-label">Dashboard</span>
             </button>
           )}
 
