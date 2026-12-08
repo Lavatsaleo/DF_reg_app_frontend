@@ -1357,6 +1357,23 @@
   justify-content: flex-end;
 }
 
+/* Course filter: one training institution's list at a time. */
+.committee-report-course-filter {
+  display: grid;
+  gap: 6px;
+  max-width: 640px;
+  margin-bottom: 16px;
+}
+
+.committee-report-course-filter label {
+  font-weight: 800;
+  color: var(--ss-black);
+}
+
+.committee-report-course-filter small {
+  color: #475569;
+}
+
 .committee-report-actions > span {
   display: inline-flex;
   align-items: center;

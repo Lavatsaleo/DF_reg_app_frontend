@@ -9,6 +9,8 @@ import { getPasswordPairProblem } from "../utils/passwordRules";
 import ReviewRankingTable from "../components/committee/ReviewRankingTable";
 import IneligibleApplicantsPanel from "../components/committee/IneligibleApplicantsPanel";
 import BulkTestLinkResend from "../components/committee/BulkTestLinkResend";
+import DraftReminderSend from "../components/committee/DraftReminderSend";
+import WaitingListCard from "../components/committee/WaitingListCard";
 import { getReviewState } from "../utils/eligibilityReview";
 import "./CommitteeDashboardPage.css";
 import "./CommitteeWorkspace.css";
@@ -118,12 +120,25 @@ function formatYesNo(value) {
   return "Not available";
 }
 
-function getParticipantReportFileName(scope) {
-  const safeScope = String(scope || "selected-participants")
+function getParticipantReportFileName(scope, course) {
+  const slug = (value) => String(value || "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-  return `digital-futures-${safeScope || "selected-participants"}-verification-report.csv`;
+    .replace(/(^-|-$)/g, "")
+    .slice(0, 80);
+  const safeScope = slug(scope) || "selected-participants";
+  const safeCourse = course === COURSE_NOT_RECORDED ? "course-not-recorded" : slug(course);
+  return `digital-futures-${safeScope}${safeCourse ? `-${safeCourse}` : ""}-selected-participants.csv`;
+}
+
+// "none": selected participants with no course recorded (Digital Entrepreneurship, or applied before courses were chosen).
+const COURSE_NOT_RECORDED = "none";
+
+function describeTraining(row) {
+  if (!row.preferredCourse) {
+    return row.pathway === "DIGITAL_ENTREPRENEURSHIP" ? "Digital Entrepreneurship (no course choice)" : "Not recorded";
+  }
+  return row.preferredCourse;
 }
 
 function csvValue(value) {
@@ -133,7 +148,7 @@ function csvValue(value) {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
-function downloadSelectedParticipantsCsv(rows, scope) {
+function downloadSelectedParticipantsCsv(rows, scope, course) {
   const headers = [
     "Application reference",
     "Participant code",
@@ -146,6 +161,9 @@ function downloadSelectedParticipantsCsv(rows, scope) {
     "District/LGA/Sub-county",
     "Town",
     "Pathway",
+    "Course",
+    "Training institution",
+    "Training location",
     "Disability",
     "Disability type",
     "Support needs",
@@ -170,6 +188,9 @@ function downloadSelectedParticipantsCsv(rows, scope) {
     row.districtLevel,
     row.town,
     formatPathwayLabel(row.pathway),
+    row.training?.course || (row.preferredCourse ? row.preferredCourse : "Not recorded"),
+    row.training?.institution || "",
+    row.training?.location || "",
     formatYesNo(row.hasDisability),
     row.disabilityType || row.otherDisabilityType || "",
     row.accessibilityNeeds || "",
@@ -187,7 +208,7 @@ function downloadSelectedParticipantsCsv(rows, scope) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = getParticipantReportFileName(scope);
+  link.download = getParticipantReportFileName(scope, course);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -808,6 +829,12 @@ function ApplicantMiniProfile({ applicant }) {
           <span>Pathway</span>
           <strong>{formatPathwayLabel(applicant.pathway)}</strong>
         </div>
+        {applicant.pathway !== "DIGITAL_ENTREPRENEURSHIP" && (
+          <div>
+            <span>Course and training centre</span>
+            <strong>{applicant.preferredCourse || "Not recorded"}</strong>
+          </div>
+        )}
         <div>
           <span>{applicant.isAnonymized ? "Country" : "Location"}</span>
           <strong>{applicant.isAnonymized ? applicant.country || "Not available" : formatApplicantLocation(applicant)}</strong>
@@ -986,12 +1013,29 @@ function AssignmentCard({ assignment, members, canReassign, onSelect, onReassign
 }
 
 function SelectedParticipantsReport({
-  rows,
+  rows: allRows,
   scope,
   generatedAt,
   onResendRegistration,
   resendingRegistrationId,
 }) {
+  // Filter by course and training centre, to share each institution's list with that institution.
+  const [course, setCourse] = useState("");
+  const courseOptions = useMemo(() => {
+    const counts = new Map();
+    for (const row of allRows) {
+      const key = row.preferredCourse || COURSE_NOT_RECORDED;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    return [...counts.entries()]
+      .map(([value, count]) => ({ value, count, label: value === COURSE_NOT_RECORDED ? "No course recorded" : value }))
+      .sort((a, b) => (a.value === COURSE_NOT_RECORDED) - (b.value === COURSE_NOT_RECORDED) || a.label.localeCompare(b.label));
+  }, [allRows]);
+  const activeCourse = courseOptions.some((option) => option.value === course) ? course : "";
+  const rows = activeCourse
+    ? allRows.filter((row) => (row.preferredCourse || COURSE_NOT_RECORDED) === activeCourse)
+    : allRows;
+
   return (
     <section className="committee-section-card committee-selected-report-card">
       <div className="committee-section-header with-filters">
@@ -1005,13 +1049,31 @@ function SelectedParticipantsReport({
           <button
             type="button"
             className="btn committee-secondary-action"
-            onClick={() => downloadSelectedParticipantsCsv(rows, scope)}
+            onClick={() => downloadSelectedParticipantsCsv(rows, scope, activeCourse)}
             disabled={!rows.length}
           >
-            <i className="bi bi-download" aria-hidden="true" /> Export CSV
+            <i className="bi bi-download" aria-hidden="true" /> {activeCourse ? "Export this course (CSV)" : "Export CSV"}
           </button>
         </div>
       </div>
+
+      {courseOptions.length > 0 && (
+        <div className="committee-report-course-filter">
+          <label htmlFor="selected-course-filter">Course and training centre</label>
+          <select
+            id="selected-course-filter"
+            className="form-select"
+            value={activeCourse}
+            onChange={(event) => setCourse(event.target.value)}
+          >
+            <option value="">All courses ({allRows.length})</option>
+            {courseOptions.map((option) => (
+              <option key={option.value} value={option.value}>{option.label} ({option.count})</option>
+            ))}
+          </select>
+          <small>Choose a course to see, and export, the people to share with that training institution.</small>
+        </div>
+      )}
 
       <div className="committee-report-note">
         <i className="bi bi-shield-check" aria-hidden="true" />
@@ -1034,7 +1096,7 @@ function SelectedParticipantsReport({
                 <th>Contact</th>
                 <th>Country</th>
                 <th>Location</th>
-                <th>Pathway</th>
+                <th>Pathway and course</th>
                 <th>Disability</th>
                 <th>Test</th>
                 <th>Participant registration</th>
@@ -1061,7 +1123,10 @@ function SelectedParticipantsReport({
                     <strong>{[row.firstAdminLevel, row.districtLevel].filter(Boolean).join(" · ") || "Not available"}</strong>
                     {row.town && <small>{row.town}</small>}
                   </td>
-                  <td>{formatPathwayLabel(row.pathway)}</td>
+                  <td>
+                    <strong>{formatPathwayLabel(row.pathway)}</strong>
+                    <small>{describeTraining(row)}</small>
+                  </td>
                   <td>
                     <strong>{formatYesNo(row.hasDisability)}</strong>
                     <small>{row.disabilityType || row.otherDisabilityType || "Not stated"}</small>
@@ -2122,12 +2187,12 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
     },
     {
       id: "invitations",
-      title: "Test invitations",
+      title: "Test invitations and reminders",
       icon: "bi-envelope-paper",
       tone: "red",
       count: deliveryAttention,
       caption: deliveryAttention ? `${plural(deliveryAttention, "email needs", "emails need")} attention` : `${deliveryRecords.length} waiting on applicants`,
-      description: "Check Basic IT Skills Test emails and resend failed or expired links.",
+      description: "Check Basic IT Skills Test emails, resend failed or expired links, and remind people to finish their application.",
       attention: deliveryAttention > 0,
       visible: canViewDelivery,
     },
@@ -2531,11 +2596,15 @@ function CommitteeDashboardPage({ staffUser, onBackHome, onStaffLogout, onSessio
               )}
 
               {currentSection.id === "invitations" && !referenceTerm && (
-                <BulkTestLinkResend
-                  country={scopedCountry}
-                  onFinished={loadCommitteeData}
-                  onSessionExpired={onSessionExpired}
-                />
+                <>
+                  <BulkTestLinkResend
+                    country={scopedCountry}
+                    onFinished={loadCommitteeData}
+                    onSessionExpired={onSessionExpired}
+                  />
+                  <DraftReminderSend country={scopedCountry} onSessionExpired={onSessionExpired} />
+                  <WaitingListCard country={scopedCountry} onSessionExpired={onSessionExpired} />
+                </>
               )}
 
               {currentSection.id === "invitations" && (

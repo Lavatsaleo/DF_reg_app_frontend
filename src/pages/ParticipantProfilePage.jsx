@@ -751,6 +751,7 @@ function ParticipantProfilePage({ participantId, token, onBack, onSessionExpired
               <div className="pp-hero-tags">
                 <span className={`pt-stage is-${stage.tone}`}><i className={`bi ${stage.icon}`} aria-hidden="true" /> {stage.label}</span>
                 <span className="pp-hero-tag"><i className={`bi ${PATHWAY_ICONS[p.pathway] || "bi-signpost"}`} aria-hidden="true" /> {formatPathwayLabel(p.pathway, "Pathway not recorded")}</span>
+                {p.preferredCourse && <span className="pp-hero-tag"><i className="bi bi-mortarboard" aria-hidden="true" /> {p.preferredCourse}</span>}
                 <span className="pp-hero-tag"><i className="bi bi-geo-alt" aria-hidden="true" /> {[p.region, p.country].filter(Boolean).join(", ") || "Location not recorded"}</span>
                 {p.hasDisability && <span className="pp-hero-tag"><i className="bi bi-universal-access" aria-hidden="true" /> Disability reported</span>}
               </div>

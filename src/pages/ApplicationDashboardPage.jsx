@@ -49,6 +49,19 @@ function ChartTooltip({ tip }) {
   const left = Math.min(tip.x + 14, window.innerWidth - 220);
   return <div className="df-chart-tooltip" role="presentation" style={{ left, top: tip.y + 14 }}><p>{tip.title}</p>{SEXES.map(sex => <div key={sex}><i className={`df-sex-key line ${SEX_CLASS[sex]}`} /><strong>{number(tip.bySex?.[sex])}</strong><span>{sex} · {share(tip.bySex?.[sex], count)}%</span></div>)}</div>;
 }
+// Academy applicants by the course and training centre they chose, one list per country.
+function CoursesCard({ courses = [], split, tooltip }) {
+  const byCountry = courses.reduce((groups, item) => ({ ...groups, [item.country]: [...(groups[item.country] || []), item] }), {});
+  const countries = Object.keys(byCountry);
+  return <section className="df-dashboard-card df-courses-card"><div className="df-card-heading"><div><span>Course demand</span><h2>Course and training centre choices</h2><p>Physical and Virtual Academy applicants by the course and training centre they chose. Digital Entrepreneurship has one curriculum, so it is not listed.</p></div><i className="bi bi-mortarboard" aria-hidden="true" /></div>
+    {countries.length ? countries.map(name => {
+      const items = byCountry[name];
+      const subtotal = items.reduce((n, item) => n + item.count, 0);
+      return <div key={name} className="df-courses-country">{countries.length > 1 && <h3 className="df-gender-subhead">{name} <small>{number(subtotal)} academy applicants</small></h3>}<Bars items={items} total={subtotal} palette="teal" split={split} tooltip={tooltip} /></div>;
+    }) : <p className="df-chart-note">No Physical or Virtual Academy applications in this view.</p>}
+    <p className="df-chart-note">Percentages are of academy applicants in each country. "Course not recorded" means the person applied before the course buttons were added.</p>
+  </section>;
+}
 function Metric({ label, value, note, icon, tone }) {
   return <article className={`df-metric ${tone}`}><div className="df-metric-top"><span>{label}</span><i className={`bi ${icon}`} aria-hidden="true" /></div><strong>{value}</strong><p>{note}</p></article>;
 }
@@ -140,6 +153,7 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
           <section className="df-dashboard-card"><div className="df-card-heading"><div><span>Programme reach</span><h2>Applications by country</h2></div><span className="df-count-pill">{data.totals.countries} {data.totals.countries === 1 ? 'country' : 'countries'}</span></div><Bars items={data.countries} total={total} palette="orange" split={split} tooltip={tooltip} /></section>
           <section className="df-dashboard-card"><div className="df-card-heading"><div><span>Learning pathways</span><h2>Pathway choices</h2></div><i className="bi bi-signpost-split" aria-hidden="true" /></div><Bars items={data.pathways.map(p => ({ ...p, name: PATHWAY_NAMES[p.name] || p.name }))} total={total} palette="green" split={split} tooltip={tooltip} /></section>
         </div>
+        <CoursesCard courses={data.courses} split={split} tooltip={tooltip} />
         <div className="df-dashboard-chart-grid three">
           <section className="df-dashboard-card"><div className="df-card-heading"><div><span>Who is applying</span><h2>Age at application</h2></div><i className="bi bi-person-lines-fill" aria-hidden="true" /></div><Bars items={data.ages} total={total} split={split} tooltip={tooltip} /><p className="df-chart-note">Age recorded when the application was submitted. Missing ages are shown separately.</p></section>
           <section className="df-dashboard-card"><div className="df-card-heading"><div><span>Disability inclusion</span><h2>Disability types reported</h2></div><i className="bi bi-universal-access" aria-hidden="true" /></div>

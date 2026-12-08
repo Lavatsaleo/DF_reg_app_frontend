@@ -16,7 +16,7 @@ import "./Participants.css";
 
 const COUNTRIES = ["Kenya", "Nigeria", "Ghana", "Zambia"];
 const PATHWAYS = ["PHYSICAL_ACADEMY", "VIRTUAL_ACADEMY", "DIGITAL_ENTREPRENEURSHIP"];
-const EMPTY_FILTERS = { search: "", stage: "", country: "", pathway: "", sex: "", disability: "", sort: "newest" };
+const EMPTY_FILTERS = { search: "", stage: "", country: "", pathway: "", course: "", sex: "", disability: "", sort: "newest" };
 const PAGE_SIZE = 24;
 const VIEW_KEY = "df-participants-view";
 
@@ -62,6 +62,7 @@ function ParticipantCard({ participant, onOpen }) {
         <StagePill stage={participant.stage} status={participant.status} />
         <span className="pt-card-facts">
           <span><i className={`bi ${PATHWAY_ICONS[participant.pathway] || "bi-signpost"}`} aria-hidden="true" /> {formatPathwayLabel(participant.pathway, "Pathway not recorded")}</span>
+          {participant.preferredCourse && <span><i className="bi bi-mortarboard" aria-hidden="true" /> {participant.preferredCourse}</span>}
           <span><i className="bi bi-geo-alt" aria-hidden="true" /> {[participant.region, participant.country].filter(Boolean).join(", ") || "Location not recorded"}</span>
           <span><i className="bi bi-person" aria-hidden="true" /> {[participant.sex, participant.age ? `${participant.age} years` : null].filter(Boolean).join(" · ") || "Not recorded"}</span>
         </span>
@@ -89,7 +90,7 @@ function ParticipantTable({ participants, onOpen }) {
           <tr>
             <th scope="col">Participant</th>
             <th scope="col">Stage</th>
-            <th scope="col">Pathway</th>
+            <th scope="col">Pathway and course</th>
             <th scope="col">Location</th>
             <th scope="col">Gender · age</th>
             <th scope="col">Applied</th>
@@ -108,7 +109,7 @@ function ParticipantTable({ participants, onOpen }) {
                 </button>
               </th>
               <td><StagePill stage={p.stage} status={p.status} /></td>
-              <td>{formatPathwayLabel(p.pathway, "—")}</td>
+              <td>{formatPathwayLabel(p.pathway, "—")}{p.preferredCourse && <span className="pt-table-sub">{p.preferredCourse}</span>}</td>
               <td>{[p.region, p.country].filter(Boolean).join(", ") || "—"}</td>
               <td>{[p.sex, p.age].filter(Boolean).join(" · ") || "—"}</td>
               <td><span className="pt-table-date">{formatDate(p.createdAt)}</span><span className="pt-table-sub">{formatRelative(p.createdAt)}</span></td>
@@ -274,6 +275,15 @@ function ParticipantsPage({ token, staffUser, onOpenParticipant, onSessionExpire
                 {PATHWAYS.map((pathway) => <option key={pathway} value={pathway}>{formatPathwayLabel(pathway)}</option>)}
               </select>
             </label>
+            {(data?.courses?.length > 0 || filters.course) && (
+              <label className="pt-filter-wide"><span>Course and training centre</span>
+                <select className="form-select" value={filters.course} onChange={(event) => updateFilter("course", event.target.value)}>
+                  <option value="">All courses</option>
+                  {(data?.courses || []).map((course) => <option key={course.value} value={course.value}>{course.value} ({course.count})</option>)}
+                  <option value="none">No course recorded</option>
+                </select>
+              </label>
+            )}
             <label><span>Gender</span>
               <select className="form-select" value={filters.sex} onChange={(event) => updateFilter("sex", event.target.value)}>
                 <option value="">All genders</option>

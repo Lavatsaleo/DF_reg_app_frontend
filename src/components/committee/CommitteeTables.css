@@ -514,3 +514,18 @@ html.ss-high-contrast .committee-page .ct-decision-pill {
 html.ss-high-contrast .committee-page .ct-bulk-bar span {
   background: #000000;
 }
+
+/* Waiting list for countries not open yet */
+.ct-waiting-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.ct-waiting-counts strong {
+  font-size: 1.25rem;
+  margin-right: 4px;
+}

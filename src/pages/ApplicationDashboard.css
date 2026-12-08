@@ -126,6 +126,9 @@ html.ss-high-contrast .df-dashboard-page { --df-bg: #000; --df-white: #000; --df
 
 /* Trend line chart */
 .df-trend-card { margin-bottom: 24px; }
+.df-courses-card { margin-bottom: 24px; }
+.df-courses-country + .df-courses-country { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--df-border); }
+.df-courses-country h3 small { font-weight: 600; color: var(--df-muted, #5b6472); margin-left: 6px; }
 .df-trend-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 12px; }
 .df-trend-summary { display: flex; flex-wrap: wrap; gap: 12px 32px; margin: 0; }
 .df-trend-summary dt { font-size: .72rem; font-weight: 750; color: var(--df-muted); margin-bottom: 4px; }

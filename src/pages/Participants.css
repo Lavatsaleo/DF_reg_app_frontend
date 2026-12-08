@@ -331,6 +331,9 @@
 }
 
 .pt-filters label { display: grid; gap: 6px; margin: 0; }
+/* Course names are long ("Software Development – Digital Bridge Institute (Lagos campus …)"). */
+.pt-filters .pt-filter-wide { grid-column: span 2; }
+@media (max-width: 575.98px) { .pt-filters .pt-filter-wide { grid-column: auto; } }
 .pt-filters label > span { font-size: .82rem; font-weight: 800; color: var(--pt-muted); }
 .pt-filters .form-select { min-height: 46px; border: 1.5px solid var(--pt-field-line); border-radius: 8px; font-weight: 700; }
 

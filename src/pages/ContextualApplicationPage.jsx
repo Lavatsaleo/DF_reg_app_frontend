@@ -4,6 +4,8 @@ import axios from "axios";
 import "./CountrySelection.css";
 import ApplicationConfirmation from "../components/ApplicationConfirmation";
 import CountryPathwayInfo from "../components/CountryPathwayInfo";
+import ClosedCountryNotice from "../components/ClosedCountryNotice";
+import useCountryAvailability, { findClosedCountry } from "../hooks/useCountryAvailability";
 import ConsentReadSection from "../components/ConsentReadSection";
 import ElectronicSignature from "../components/ElectronicSignature";
 import RegistrationWizard from "../components/RegistrationWizard";
@@ -386,6 +388,9 @@ function ContextualApplicationPage({
   const entryComplete = entryStage === "application" && consentComplete;
 
   const residenceCountry = answers.COUNTRY || "";
+  // Countries where applications have not opened yet (e.g. Zambia until early 2027).
+  const closedCountries = useCountryAvailability();
+  const closedCountry = findClosedCountry(closedCountries, residenceCountry);
 
   const accessibleStage = submitResult || consentLoading || !consentDocument
     ? null
@@ -541,6 +546,20 @@ function ContextualApplicationPage({
 
   const beforeConsent = entryStage === "country" || entryStage === "country-info";
 
+  // A country that is not open yet: tell the person when it opens instead of showing the form.
+  // This also catches an application started there earlier and opened again on this device.
+  if (closedCountry && entryStage !== "country" && !submitResult) {
+    return (
+      <ClosedCountryNotice
+        country={closedCountry.country}
+        opensText={closedCountry.opensText}
+        pathway={selectedPathway}
+        onChangeCountry={() => moveToFlowStage("country")}
+        onBackToPathways={onBackToPathways}
+      />
+    );
+  }
+
   if (!beforeConsent && (loadingQuestions || consentLoading)) {
     return (
       <main id="main-content" tabIndex="-1" className="container py-5">
@@ -604,9 +623,14 @@ function ContextualApplicationPage({
                     aria-required="true"
                   >
                     <option value="">Country of residence</option>
-                    {PROGRAMME_COUNTRIES.map((country) => (
-                      <option key={country} value={country}>{country}</option>
-                    ))}
+                    {PROGRAMME_COUNTRIES.map((country) => {
+                      const closed = findClosedCountry(closedCountries, country);
+                      return (
+                        <option key={country} value={country}>
+                          {closed ? `${country} (applications open ${closed.opensText})` : country}
+                        </option>
+                      );
+                    })}
                   </select>
                   <i className="bi bi-chevron-down" aria-hidden="true" />
                 </div>

@@ -360,7 +360,12 @@ const PAGE_TEXT = {
 function StatusCheckPage({ onBackHome, onStartApplication, onResumeDraft, mode = "status" }) {
   const text = PAGE_TEXT[mode] || PAGE_TEXT.status;
   const isContinue = mode === "continue";
-  const [identifier, setIdentifier] = useState("");
+  // The "finish your application" email links to /continue?ref=DRAFT-…, so the reference is filled in.
+  const [identifier, setIdentifier] = useState(() => {
+    if (!isContinue) return "";
+    const reference = new URLSearchParams(window.location.search).get("ref") || "";
+    return /^DRAFT-[A-Z0-9-]{4,40}$/i.test(reference.trim()) ? reference.trim().toUpperCase() : "";
+  });
   const [code, setCode] = useState("");
   // "details" -> "code" -> result shown
   const [stage, setStage] = useState("details");
