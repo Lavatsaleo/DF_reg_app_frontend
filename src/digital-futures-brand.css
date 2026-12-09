@@ -1609,3 +1609,19 @@ html.ss-high-contrast .ss-email-suggestion {
   background: #ffffff;
   border-color: #000000;
 }
+
+/* Word counter under open-text answers with a word range. */
+.ss-word-count.is-short {
+  color: #8a4500;
+  font-weight: 600;
+}
+
+.ss-word-count.is-ok {
+  color: #166534;
+  font-weight: 600;
+}
+
+html.ss-high-contrast .ss-word-count.is-short,
+html.ss-high-contrast .ss-word-count.is-ok {
+  color: #ffffff;
+}

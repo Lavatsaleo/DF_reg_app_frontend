@@ -295,9 +295,19 @@ function QuestionField({
   const voiceButton = null;
 
   if (question.responseType === "LONG_TEXT") {
-    const maxWords = Number(question.metadata?.maxWords);
+    const maxWords = Number(question.metadata?.maxWords) || 0;
+    const minWords = Number(question.metadata?.minWords) || 0;
     const wordCount = countWords(safeValue);
-    const hasWordLimit = Number.isFinite(maxWords) && maxWords > 0;
+    const hasWordLimit = maxWords > 0 || minWords > 0;
+    const tooFew = minWords > 0 && wordCount < minWords;
+    const tooMany = maxWords > 0 && wordCount > maxWords;
+    const range = minWords && maxWords
+      ? `${minWords} to ${maxWords} words`
+      : minWords ? `at least ${minWords} words` : `up to ${maxWords} words`;
+    let wordStatus = `${wordCount} ${wordCount === 1 ? "word" : "words"} (write ${range})`;
+    if (tooFew && wordCount > 0) wordStatus += `. ${minWords - wordCount} more needed.`;
+    else if (tooMany) wordStatus += `. ${wordCount - maxWords} too many.`;
+    else if (wordCount > 0) wordStatus += ". Good length.";
 
     return (
       <>
@@ -312,10 +322,10 @@ function QuestionField({
         />
         {hasWordLimit && (
           <p
-            className={`ss-question-help mb-0 mt-2 ${wordCount > maxWords ? "text-danger" : ""}`}
+            className={`ss-question-help ss-word-count mb-0 mt-2 ${tooMany ? "text-danger" : tooFew && wordCount > 0 ? "is-short" : wordCount > 0 ? "is-ok" : ""}`}
             aria-live="polite"
           >
-            {wordCount} of {maxWords} words
+            {wordStatus}
           </p>
         )}
         {voiceButton}

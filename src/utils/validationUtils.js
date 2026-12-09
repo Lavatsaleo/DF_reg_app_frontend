@@ -104,6 +104,22 @@ function countWords(value) {
   return String(value || "").trim().split(/\s+/).filter(Boolean).length;
 }
 
+// Open-text answers with a word range (metadata.minWords / maxWords). The server checks the same.
+export function getWordCountProblem(question, value) {
+  const text = String(value ?? "").trim();
+  if (!text) return "";
+  const words = countWords(text);
+  const minWords = Number(question.metadata?.minWords) || 0;
+  const maxWords = Number(question.metadata?.maxWords) || 0;
+  if (minWords && words < minWords) {
+    return `Write at least ${minWords} words. You have written ${words}, so add ${minWords - words} more.`;
+  }
+  if (maxWords && words > maxWords) {
+    return `Write no more than ${maxWords} words. You have written ${words}, so remove ${words - maxWords}.`;
+  }
+  return "";
+}
+
 function validateExclusiveOptions(question, value, errors) {
   const exclusiveOptions = question.metadata?.exclusiveOptions;
   if (!Array.isArray(value) || !Array.isArray(exclusiveOptions) || value.length <= 1) return;
@@ -184,10 +200,8 @@ export function validateAnswers({ questions, answers, isQuestionVisible }) {
       }
     }
 
-    const maxWords = Number(question.metadata?.maxWords);
-    if (Number.isFinite(maxWords) && maxWords > 0 && countWords(value) > maxWords) {
-      errors[question.questionCode] = `Keep your response to ${maxWords} words or fewer.`;
-    }
+    const wordProblem = getWordCountProblem(question, value);
+    if (wordProblem) errors[question.questionCode] = wordProblem;
   }
 
   return errors;
