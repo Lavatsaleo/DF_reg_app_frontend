@@ -273,19 +273,9 @@
   background: #fdecec;
 }
 
-.committee-page .ct-ineligible-table td,
-.committee-page .ct-ineligible-table th {
-  min-width: 120px;
-}
-
-.committee-page .ct-reasons-head {
-  min-width: 380px;
-}
-
 .committee-page .ct-reasons {
   margin: 0;
   padding-left: 18px;
-  max-width: 520px;
 }
 
 .committee-page .ct-reasons li + li {
@@ -312,26 +302,9 @@
   color: var(--ss-danger, #991b1b);
 }
 
-/* Eligibility review: continue or terminate a "not eligible" application.
-   The decision column stays pinned on the right, so its buttons are visible without scrolling sideways. */
+/* Eligibility review: continue or terminate a "not eligible" application. */
 .committee-page .ct-decision-head {
   min-width: 210px;
-}
-
-.committee-page .ct-ineligible-table .ct-decision-head,
-.committee-page .ct-ineligible-table .ct-decision-cell {
-  position: sticky;
-  right: 0;
-  box-shadow: -8px 0 10px -8px rgba(17, 17, 17, 0.35);
-}
-
-.committee-page .ct-ineligible-table .ct-decision-head {
-  z-index: 3;
-}
-
-.committee-page .ct-ineligible-table .ct-decision-cell {
-  z-index: 1;
-  background: #ffffff;
 }
 
 .committee-page .ct-decision-actions {
@@ -815,4 +788,212 @@ html.ss-high-contrast .committee-page .ct-invite-notice {
   .committee-page .ct-invite-table .ct-decision-actions .btn {
     flex: 1 1 140px;
   }
+}
+
+/* Unfinished applications list: search and filter above the table. */
+.committee-page .ct-incomplete-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
+  margin: 0 0 0.75rem;
+}
+.committee-page .ct-incomplete-tools label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+.committee-page .ct-incomplete-count {
+  margin: 0 0 0.4rem;
+  font-size: 0.875rem;
+  color: #4a4a5a;
+}
+
+/* Not eligible: one card per applicant, so every detail is readable without scrolling sideways. */
+.committee-page .ct-inel-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.committee-page .ct-inel-card {
+  border: 1px solid #e3ddc8;
+  border-left: 5px solid #c2620a;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 16px 18px;
+  display: grid;
+  gap: 14px;
+}
+
+.committee-page .ct-inel-card.is-continued { border-left-color: #1f7a4d; }
+.committee-page .ct-inel-card.is-terminated { border-left-color: #991b1b; }
+
+.committee-page .ct-inel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.committee-page .ct-inel-head h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.committee-page .ct-inel-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: #4a4a5a;
+}
+
+.committee-page .ct-inel-meta span:not(:last-child)::after {
+  content: "·";
+  margin: 0 8px;
+}
+
+.committee-page .ct-inel-head .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.committee-page .ct-inel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  gap: 14px 24px;
+}
+
+.committee-page .ct-inel-label,
+.committee-page .ct-inel-facts dt {
+  margin: 0 0 6px;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #4a4a5a;
+}
+
+.committee-page .ct-inel-reasons .ct-reasons {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.committee-page .ct-inel-other {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fff8e1;
+  border: 1px solid #f0dc9a;
+}
+
+.committee-page .ct-inel-other span {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.committee-page .ct-inel-other p {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.committee-page .ct-inel-other p.is-empty {
+  font-style: italic;
+  color: #4a4a5a;
+}
+
+.committee-page .ct-inel-facts {
+  margin: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.committee-page .ct-inel-facts dd {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+  justify-items: start;
+  font-size: 0.9rem;
+}
+
+.committee-page .ct-inel-facts small {
+  color: #4a4a5a;
+}
+
+.committee-page .ct-inel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 12px;
+  border-top: 1px solid #eee7d3;
+}
+
+.committee-page .ct-inel-foot:empty {
+  display: none;
+}
+
+.committee-page .ct-inel-foot .ct-decision-note {
+  max-width: 60ch;
+}
+
+.committee-page .ct-inel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.committee-page .ct-inel-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+
+@media (max-width: 760px) {
+  .committee-page .ct-inel-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .committee-page .ct-inel-card {
+    padding: 14px;
+  }
+  .committee-page .ct-inel-actions,
+  .committee-page .ct-inel-actions .btn,
+  .committee-page .ct-inel-head .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+html.ss-high-contrast .committee-page .ct-inel-card,
+html.ss-high-contrast .committee-page .ct-inel-other {
+  background: #000000;
+  color: #ffffff;
+  border-color: #ffffff;
+}
+
+html.ss-high-contrast .committee-page .ct-inel-meta,
+html.ss-high-contrast .committee-page .ct-inel-label,
+html.ss-high-contrast .committee-page .ct-inel-facts dt,
+html.ss-high-contrast .committee-page .ct-inel-facts small,
+html.ss-high-contrast .committee-page .ct-inel-other p.is-empty {
+  color: #ffffff;
 }

@@ -4,7 +4,7 @@ import { API_BASE_URL } from "../../config/api";
 import ConfirmDialog from "../ConfirmDialog";
 import { formatPathwayLabel } from "../../utils/displayLabels";
 import BulkTestLinkResend from "./BulkTestLinkResend";
-import DraftReminderSend from "./DraftReminderSend";
+import IncompleteApplicationsList from "./IncompleteApplicationsList";
 import WaitingListCard from "./WaitingListCard";
 import { confirmEmailAsTyped, getEmailProblem, pendingEmailSuggestion } from "../../utils/emailCheck";
 import "./CommitteeTables.css";
@@ -65,7 +65,8 @@ function rowLabel(row) {
  *  - Test invitations: everyone waiting to take the Basic IT Skills Test, grouped by where their link
  *    stands. Failed emails come first, with the phone number to call, a way to correct a misspelled
  *    email address and resend, and a link to the profile.
- *  - Reminders: "finish your application" reminders and the waiting list for countries not open yet.
+ *  - Reminders: unfinished applications (with a link to send each person, or everyone due a
+ *    reminder) and the waiting list for countries not open yet.
  */
 function TestInvitationsSection({
   delivery,
@@ -383,7 +384,7 @@ function TestInvitationsSection({
       <div id="ct-panel-reminders" role="tabpanel" aria-labelledby="ct-tab-reminders" hidden={tab !== "reminders"}>
         {tab === "reminders" && (
           <>
-            <DraftReminderSend country={country} onSessionExpired={onSessionExpired} />
+            <IncompleteApplicationsList country={country} onSessionExpired={onSessionExpired} />
             <WaitingListCard country={country} onSessionExpired={onSessionExpired} />
           </>
         )}

@@ -179,98 +179,109 @@ function IneligibleApplicantsPanel({ applicants, referenceTerm, canOpenProfile, 
           </p>
         </div>
       ) : (
-        <div className="ct-table-wrap" tabIndex={0} role="region" aria-label="Applicants who are not eligible">
-          <table className="ct-table is-wrapped ct-ineligible-table">
-            <thead>
-              <tr>
-                <th scope="col">Applicant</th>
-                <th scope="col">Pathway</th>
-                <th scope="col">Country</th>
-                <th scope="col" className="ct-reasons-head">Reasons</th>
-                <th scope="col">How it was found</th>
-                <th scope="col">Applicant told</th>
-                <th scope="col" className="ct-decision-head">Decision</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((applicant) => {
-                const state = getReviewState(applicant);
-                return (
-                  <tr key={applicant.id}>
-                    <th scope="row">
-                      <strong>{applicantLabel(applicant)}</strong>
-                      {!applicant.isAnonymized && <small>{applicant.applicationReference}</small>}
-                      {canOpenProfile && onOpenProfile && (
-                        <button type="button" className="ct-link" onClick={() => onOpenProfile(applicant)}>
-                          Open profile<span className="visually-hidden"> of {applicantLabel(applicant)}</span>
-                        </button>
-                      )}
-                    </th>
-                    <td>{formatPathwayLabel(applicant.pathway)}</td>
-                    <td>{applicant.country || "–"}</td>
-                    <td>
-                      <ul className="ct-reasons">
-                        {applicant.reasons.map((reason) => <li key={reason}>{reason}</li>)}
-                      </ul>
-                    </td>
-                    <td>
-                      <strong>{applicant.sourceLabel}</strong>
-                      <small>{formatDate(applicant.decidedAt)}</small>
-                    </td>
-                    <td>
-                      {state === "CONTINUED" ? (
-                        <span className="ct-email ct-email-sent">Told they can continue</span>
-                      ) : applicant.needsCheck ? (
-                        <span className="ct-email ct-email-not_sent">Not told anything yet</span>
-                      ) : (
-                        <span className={`ct-email ct-email-${String(applicant.emailStatus || "none").toLowerCase()}`}>
-                          {EMAIL_LABELS[applicant.emailStatus] || "Not recorded"}
-                        </span>
-                      )}
-                    </td>
-                    <td className="ct-decision-cell">
-                      {state !== "PENDING" && (
-                        <div className="ct-decision-record">
-                          <span className={`ct-decision-pill is-${state.toLowerCase()}`}>
-                            <i className={`bi ${state === "CONTINUED" ? "bi-arrow-right-circle" : "bi-x-circle"}`} aria-hidden="true" />
-                            {state === "CONTINUED" ? "Continued" : "Terminated"}
+        <ul className="ct-inel-list" aria-label="Applicants who are not eligible">
+          {shown.map((applicant) => {
+            const state = getReviewState(applicant);
+            const label = applicantLabel(applicant);
+            return (
+              <li key={applicant.id} className={`ct-inel-card is-${state.toLowerCase()}`}>
+                <div className="ct-inel-head">
+                  <div>
+                    <h3>{label}</h3>
+                    <p className="ct-inel-meta">
+                      {!applicant.isAnonymized && applicant.applicationReference && <span>{applicant.applicationReference}</span>}
+                      <span>{formatPathwayLabel(applicant.pathway)}</span>
+                      {applicant.country && <span>{applicant.country}</span>}
+                    </p>
+                  </div>
+                  {canOpenProfile && onOpenProfile && (
+                    <button type="button" className="btn ss-btn-outline btn-sm" onClick={() => onOpenProfile(applicant)}>
+                      <i className="bi bi-person-lines-fill" aria-hidden="true" /> Open profile
+                      <span className="visually-hidden"> of {label}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="ct-inel-body">
+                  <div className="ct-inel-reasons">
+                    <p className="ct-inel-label">{applicant.reasons.length === 1 ? "Reason" : `Reasons (${applicant.reasons.length})`}</p>
+                    <ul className="ct-reasons">
+                      {applicant.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                    </ul>
+                    {applicant.educationOther !== null && applicant.educationOther !== undefined && (
+                      <div className="ct-inel-other">
+                        <span>Education: what they wrote for “Other”</span>
+                        {applicant.educationOther
+                          ? <p>“{applicant.educationOther}”</p>
+                          : <p className="is-empty">Nothing written</p>}
+                      </div>
+                    )}
+                  </div>
+
+                  <dl className="ct-inel-facts">
+                    <div>
+                      <dt>How it was found</dt>
+                      <dd>
+                        {applicant.sourceLabel}
+                        {applicant.decidedAt && <small>{formatDate(applicant.decidedAt)}</small>}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Applicant told</dt>
+                      <dd>
+                        {state === "CONTINUED" ? (
+                          <span className="ct-email ct-email-sent">Told they can continue</span>
+                        ) : applicant.needsCheck ? (
+                          <span className="ct-email ct-email-not_sent">Not told anything yet</span>
+                        ) : (
+                          <span className={`ct-email ct-email-${String(applicant.emailStatus || "none").toLowerCase()}`}>
+                            {EMAIL_LABELS[applicant.emailStatus] || "Not recorded"}
                           </span>
-                          <small>
-                            {[applicant.review?.reviewedByName, formatDate(applicant.review?.reviewedAt)].filter(Boolean).join(" · ")}
-                          </small>
-                          {state === "CONTINUED" && applicant.currentStatus && (
-                            <small>Now: {formatStatusLabel(applicant.currentStatus)}</small>
-                          )}
-                          {applicant.review?.note && <p className="ct-decision-note">“{applicant.review.note}”</p>}
-                        </div>
-                      )}
-                      {canDecide && state === "PENDING" && (
-                        <div className="ct-decision-actions">
-                          <button type="button" className="btn ss-btn-primary btn-sm" onClick={() => openDecision(applicant, "CONTINUE")}>
-                            <i className="bi bi-arrow-right-circle" aria-hidden="true" /> Continue application
-                            <span className="visually-hidden"> for {applicantLabel(applicant)}</span>
-                          </button>
-                          <button type="button" className="btn ct-btn-terminate btn-sm" onClick={() => openDecision(applicant, "TERMINATE")}>
-                            <i className="bi bi-x-circle" aria-hidden="true" /> Terminate application
-                            <span className="visually-hidden"> for {applicantLabel(applicant)}</span>
-                          </button>
-                        </div>
-                      )}
-                      {canDecide && state === "TERMINATED" && (
-                        <button type="button" className="ct-link" onClick={() => openDecision(applicant, "CONTINUE")}>
-                          Continue instead<span className="visually-hidden"> for {applicantLabel(applicant)}</span>
-                        </button>
-                      )}
-                      {!canDecide && state === "PENDING" && (
-                        <span className="ct-decision-pill is-pending">Awaiting review</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div className="ct-inel-foot">
+                  {state !== "PENDING" && (
+                    <div className="ct-decision-record">
+                      <span className={`ct-decision-pill is-${state.toLowerCase()}`}>
+                        <i className={`bi ${state === "CONTINUED" ? "bi-arrow-right-circle" : "bi-x-circle"}`} aria-hidden="true" />
+                        {state === "CONTINUED" ? "Continued" : "Terminated"}
+                      </span>
+                      <small>
+                        {[applicant.review?.reviewedByName, formatDate(applicant.review?.reviewedAt)].filter(Boolean).join(" · ")}
+                        {state === "CONTINUED" && applicant.currentStatus && ` · Now: ${formatStatusLabel(applicant.currentStatus)}`}
+                      </small>
+                      {applicant.review?.note && <p className="ct-decision-note">“{applicant.review.note}”</p>}
+                    </div>
+                  )}
+                  {canDecide && state === "PENDING" && (
+                    <div className="ct-inel-actions">
+                      <button type="button" className="btn ss-btn-primary btn-sm" onClick={() => openDecision(applicant, "CONTINUE")}>
+                        <i className="bi bi-arrow-right-circle" aria-hidden="true" /> Continue application
+                        <span className="visually-hidden"> for {label}</span>
+                      </button>
+                      <button type="button" className="btn ct-btn-terminate btn-sm" onClick={() => openDecision(applicant, "TERMINATE")}>
+                        <i className="bi bi-x-circle" aria-hidden="true" /> Terminate application
+                        <span className="visually-hidden"> for {label}</span>
+                      </button>
+                    </div>
+                  )}
+                  {canDecide && state === "TERMINATED" && (
+                    <button type="button" className="ct-link" onClick={() => openDecision(applicant, "CONTINUE")}>
+                      Continue instead<span className="visually-hidden"> for {label}</span>
+                    </button>
+                  )}
+                  {!canDecide && state === "PENDING" && (
+                    <span className="ct-decision-pill is-pending">Awaiting review</span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       <ConfirmDialog
