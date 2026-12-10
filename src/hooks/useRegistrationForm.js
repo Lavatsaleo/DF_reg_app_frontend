@@ -477,6 +477,50 @@ export function useRegistrationForm() {
     return true;
   }
 
+  // What went wrong when submitting, in words the applicant can act on. Their answers stay saved.
+  function describeSubmitFailureKind(error) {
+    const status = error.response?.status || 0;
+    if (!error.response) return "network";
+    if (status === 413) return "too-large";
+    if (status === 429) return "rate-limited";
+    if (status === 400 && !error.response?.data?.failureRecorded) return "upload-rejected";
+    if (status >= 500) return "server";
+    return "other";
+  }
+
+  function buildSubmitFailureMessage(error, responseData, draftReference) {
+    const saved = "Your answers are saved, so you do not need to fill in the form again.";
+    const contact = draftReference
+      ? ` If it keeps happening, contact the programme team in your country and give them your saved application reference ${draftReference}.`
+      : " If it keeps happening, contact the programme team in your country.";
+    // Answers the server refused: name each one, because on the review step the fields are not on screen.
+    const refused = [
+      ...(Array.isArray(responseData.missingRequiredQuestions) ? responseData.missingRequiredQuestions.map((item) => `${item.questionText || item.questionCode}: not answered`) : []),
+      ...(Array.isArray(responseData.invalidQuestions) ? responseData.invalidQuestions.map((item) => item.message || `${item.questionText || item.questionCode}: not valid`) : []),
+    ];
+    if (refused.length) {
+      const lines = refused.slice(0, 5).map((line) => `• ${line.length > 220 ? `${line.slice(0, 217)}…` : line}`);
+      if (refused.length > 5) lines.push(`• and ${refused.length - 5} more`);
+      const intro = `Your application was not sent because ${refused.length === 1 ? "one answer needs" : `${refused.length} answers need`} correcting. Go back to the step with the highlighted question, correct it, then press Submit again. ${saved}`;
+      return [intro, ...lines].join("\n");
+    }
+    const kind = describeSubmitFailureKind(error);
+    if (kind === "network") {
+      return `We could not reach our server, so your application was not sent. Check your internet connection and press Submit again. If you attached large photos, try smaller ones. ${saved}${contact}`;
+    }
+    if (kind === "too-large") {
+      return `Your documents are too large to send together. Each document must be under 10 MB, and all of them together under 25 MB. Take a smaller photo or use a PDF, then press Submit again. ${saved}`;
+    }
+    if (kind === "rate-limited") {
+      const minutes = Math.ceil(Number(error.response?.headers?.["retry-after"] || 0) / 60);
+      return `${responseData.message || "Too many applications have been sent from this internet connection."}${minutes ? ` You can try again in about ${minutes} minute${minutes === 1 ? "" : "s"}.` : ""}`;
+    }
+    if (kind === "server") {
+      return `Something went wrong on our side and your application was not submitted. Please press Submit again in a few minutes. ${saved}${contact}`;
+    }
+    return responseData.message || responseData.error || `Your application was not submitted. Please press Submit again. ${saved}${contact}`;
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
     setSubmitResult(null);
@@ -566,8 +610,19 @@ export function useRegistrationForm() {
         setFieldErrors(formatErrors);
       }
 
-      const apiMessage = responseData.message || responseData.error || "Failed to submit Application. Please try again.";
-      setErrorMessage(apiMessage);
+      const status = error.response?.status || 0;
+      const kind = describeSubmitFailureKind(error);
+      // Failures the server did not record (no connection, too large, too many) are reported, so
+      // staff can see the person is stuck at the last step.
+      if (!responseData.failureRecorded && serverDraftReference && serverDraftToken) {
+        axios.post(`${API_BASE_URL}/api/registrations/drafts/submit-failed`, {
+          draftReference: serverDraftReference,
+          draftToken: serverDraftToken,
+          kind,
+          status,
+        }).catch(() => {});
+      }
+      setErrorMessage(buildSubmitFailureMessage(error, responseData, serverDraftReference));
       scrollToFormErrors();
     } finally {
       setSubmitting(false);

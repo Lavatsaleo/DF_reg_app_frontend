@@ -17,6 +17,7 @@ const STATE_TONES = {
 
 const FILTERS = [
   { id: "all", label: "All" },
+  { id: "submit-failed", label: "Tried to submit, but it failed" },
   { id: "can-remind", label: "Can be sent the link" },
   { id: "ready", label: "In the next reminder run" },
   { id: "reminded-recently", label: "Reminded in the last 7 days" },
@@ -28,6 +29,12 @@ function formatDate(value) {
   if (!value) return "";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function formatDateTime(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 function plural(count, one, many) {
@@ -78,11 +85,13 @@ function IncompleteApplicationsList({ country, onSessionExpired }) {
   }, [query, reloadKey, onSessionExpired]);
 
   const rows = useMemo(() => data?.rows || [], [data]);
+  const failedCount = rows.filter((row) => row.submitFailure).length;
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
     return rows.filter((row) => {
       if (filter === "can-remind" && !row.canRemind) return false;
-      if (!["all", "can-remind"].includes(filter) && row.reminderState !== filter) return false;
+      if (filter === "submit-failed" && !row.submitFailure) return false;
+      if (!["all", "can-remind", "submit-failed"].includes(filter) && row.reminderState !== filter) return false;
       if (!term) return true;
       return [fullName(row), row.email, row.contactNumber, row.draftReference]
         .some((value) => String(value || "").toLowerCase().includes(term));
@@ -122,7 +131,10 @@ function IncompleteApplicationsList({ country, onSessionExpired }) {
             <p>
               {data
                 ? rows.length
-                  ? <>{plural(data.total, "person has", "people have")} started an application and not submitted it. Call them, or email them the link to finish.</>
+                  ? <>
+                    {plural(data.total, "person has", "people have")} started an application and not submitted it. Call them, or email them the link to finish.
+                    {failedCount > 0 && <> <strong>{plural(failedCount, "person", "people")} tried to submit and it failed</strong>: choose &ldquo;Tried to submit, but it failed&rdquo; under Show to see why.</>}
+                  </>
                   : "Nobody has an unfinished application."
                 : ""}
             </p>
@@ -200,6 +212,15 @@ function IncompleteApplicationsList({ country, onSessionExpired }) {
                       <td data-label="Progress">
                         <span>{row.completionPercent}% done</span>
                         <small>Last saved {formatDate(row.lastSavedAt)}</small>
+                        {row.submitFailure && (
+                          <span className="ct-submit-failed">
+                            <strong>
+                              <i className="bi bi-exclamation-octagon" aria-hidden="true" /> Submitting failed
+                              {row.submitFailure.count > 1 ? ` ${row.submitFailure.count} times` : ""}, last {formatDateTime(row.submitFailure.at)}
+                            </strong>
+                            {row.submitFailure.reason}
+                          </span>
+                        )}
                       </td>
                       <td data-label="Reminder">
                         <span className={`ct-invite-status ${STATE_TONES[row.reminderState] || ""}`}>{row.reminderStateLabel}</span>

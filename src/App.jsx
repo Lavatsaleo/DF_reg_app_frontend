@@ -18,7 +18,9 @@ const ConsentRecordsPage = lazy(() => import("./pages/ConsentRecordsPage"));
 const StaffLoginPage = lazy(() => import("./pages/StaffLoginPage"));
 const ResetPasswordPage = lazy(() => import("./pages/ResetPasswordPage"));
 const ParticipantsPage = lazy(() => import("./pages/ParticipantsPage"));
+const IssueLogPage = lazy(() => import("./pages/IssueLogPage"));
 const ParticipantProfilePage = lazy(() => import("./pages/ParticipantProfilePage"));
+const UnfinishedApplicationPage = lazy(() => import("./pages/UnfinishedApplicationPage"));
 
 import { useAccessibilityPreferences } from "./hooks/useAccessibilityPreferences";
 import { useRegistrationForm } from "./hooks/useRegistrationForm";
@@ -34,6 +36,7 @@ function getInitialSkillsTestToken() {
 }
 
 // /staff/participants/<id> opens one profile; /staff/participants is the directory.
+// An id starting DRAFT- is an unfinished application (a saved draft reference).
 function getParticipantIdFromPath() {
   const match = window.location.pathname.match(/^\/staff\/participants\/([^/]+)\/?$/);
   return match ? decodeURIComponent(match[1]) : "";
@@ -43,6 +46,7 @@ function getParticipantIdFromPath() {
 function getRequestedStaffView() {
   const path = window.location.pathname;
   if (path.startsWith("/staff/participants")) return "participants";
+  if (path.startsWith("/staff/issues")) return "issues";
   if (path.endsWith("dashboard")) return "dashboard";
   return "committee";
 }
@@ -78,6 +82,7 @@ function staffView(session, requested = "committee") {
   if (!session?.token) return "staff-login";
   if (session.user?.role === "VIEWER") return "dashboard";
   if (requested === "participants" && ["ADMIN", "COUNTRY_ADMIN"].includes(session.user?.role)) return "participants";
+  if (requested === "issues" && ["ADMIN", "COUNTRY_ADMIN"].includes(session.user?.role)) return "issues";
   return requested === "dashboard" && ["ADMIN", "COUNTRY_ADMIN"].includes(session.user?.role) ? "dashboard" : "committee";
 }
 
@@ -123,6 +128,7 @@ const VIEW_TITLES = {
   dashboard: "Application dashboard",
   consents: "Signed consent records",
   participants: "Participants",
+  issues: "Issue log",
 };
 
 // Applicant pages close after this long with no activity (shared and public computers).
@@ -275,7 +281,7 @@ function App() {
   const pageTitle = currentView === "application" && registration.selectedPathway
     ? `${registration.selectedPathway.title} application`
     : currentView === "participants" && participantId
-      ? "Participant profile"
+      ? /^DRAFT-/i.test(participantId) ? "Unfinished application" : "Participant profile"
       : VIEW_TITLES[currentView];
   useEffect(() => {
     document.title = pageTitle ? `${pageTitle} | Digital Futures` : "Digital Futures";
@@ -399,6 +405,11 @@ function App() {
     navigateTo("/staff/participants");
     setParticipantId("");
     setCurrentView(staffView(staffSession, "participants"));
+  }
+
+  function handleShowIssues() {
+    navigateTo("/staff/issues");
+    setCurrentView(staffView(staffSession, "issues"));
   }
 
   function handleOpenParticipant(id) {
@@ -530,6 +541,8 @@ function App() {
         showConsentsButton={canViewConsentArchive}
         onShowParticipants={guarded(handleShowParticipants)}
         showParticipantsButton={canViewParticipants}
+        onShowIssues={guarded(handleShowIssues)}
+        showIssuesButton={canViewParticipants}
       />
 
       <AccessibilityMenu
@@ -551,12 +564,26 @@ function App() {
             setCurrentView(staffView(loadStaffSession()));
           }}
         />
+      ) : currentView === "participants" && /^DRAFT-/i.test(participantId) ? (
+        <UnfinishedApplicationPage
+          key={participantId}
+          draftReference={participantId}
+          token={staffSession?.token}
+          staffUser={staffSession?.user}
+          onBack={handleShowParticipants}
+          onSessionExpired={handleSessionExpired}
+        />
       ) : currentView === "participants" && participantId ? (
         <ParticipantProfilePage
           key={participantId}
           participantId={participantId}
           token={staffSession?.token}
           onBack={handleShowParticipants}
+          onSessionExpired={handleSessionExpired}
+        />
+      ) : currentView === "issues" ? (
+        <IssueLogPage
+          staffUser={staffSession?.user}
           onSessionExpired={handleSessionExpired}
         />
       ) : currentView === "participants" ? (
@@ -658,7 +685,7 @@ function App() {
       )}
       </Suspense>
 
-      {!["staff-login", "reset-password", "dashboard", "committee", "consents", "participants"].includes(currentView) && <SiteFooter />}
+      {!["staff-login", "reset-password", "dashboard", "committee", "consents", "participants", "issues"].includes(currentView) && <SiteFooter />}
 
       <ConfirmDialog
         open={Boolean(pendingSwitch)}

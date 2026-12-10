@@ -570,7 +570,7 @@ function RegistrationWizard({
       <div className="visually-hidden" aria-live="polite">{announcement}</div>
 
       {errorMessage && (
-        <div className="alert ss-alert-error" role="alert">
+        <div className="alert ss-alert-error" role="alert" style={{ whiteSpace: "pre-line" }}>
           <i className="bi bi-exclamation-triangle" aria-hidden="true" /> {errorMessage}
         </div>
       )}

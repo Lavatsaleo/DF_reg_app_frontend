@@ -59,7 +59,7 @@ function InfoCard({ title, icon, children, className = "" }) {
   );
 }
 
-function EmptyPanel({ icon, title, text }) {
+export function EmptyPanel({ icon, title, text }) {
   return (
     <div className="pp-empty">
       <span className="pp-empty-icon" aria-hidden="true"><i className={`bi ${icon}`} /></span>
@@ -69,7 +69,7 @@ function EmptyPanel({ icon, title, text }) {
   );
 }
 
-function CopyButton({ value, label }) {
+export function CopyButton({ value, label }) {
   const [copied, setCopied] = useState(false);
   if (!value) return null;
   async function copy() {
@@ -391,7 +391,7 @@ function AnswerValue({ answer }) {
   return <span className={type === "LONG_TEXT" ? "pp-long-answer" : ""}>{formatAnswerText(value, type)}</span>;
 }
 
-function FormsTab({ forms }) {
+export function FormsTab({ forms }) {
   const [formKey, setFormKey] = useState(forms[0]?.key || "");
   const [query, setQuery] = useState("");
   const [openSections, setOpenSections] = useState(() => new Set(forms[0]?.sections.map((section) => section.title) || []));
@@ -411,7 +411,7 @@ function FormsTab({ forms }) {
   }, [form, query]);
 
   if (!form || form.sections.length === 0) {
-    return <EmptyPanel icon="bi-ui-checks" title="No form answers saved" text="This participant's answers will appear here once a form is submitted." />;
+    return <EmptyPanel icon="bi-ui-checks" title="No form answers saved" text={form?.emptyText || "This participant's answers will appear here once a form is submitted."} />;
   }
 
   const answerCount = form.sections.reduce((sum, section) => sum + section.answers.length, 0);
@@ -447,7 +447,7 @@ function FormsTab({ forms }) {
       <div className="pp-form-head">
         <div>
           <h3>{form.title}</h3>
-          <p>{answerCount} answers · submitted {formatDateTime(form.submittedAt)}{form.formVersion ? ` · version ${form.formVersion}` : ""}</p>
+          <p>{form.note || <>{answerCount} answers · submitted {formatDateTime(form.submittedAt)}{form.formVersion ? ` · version ${form.formVersion}` : ""}</>}</p>
         </div>
         <div className="pp-form-tools">
           <label className="pp-form-search">
@@ -483,7 +483,9 @@ function FormsTab({ forms }) {
                     {section.answers.map((answer) => (
                       <div key={answer.code} className={`pp-answer ${answer.type === "LONG_TEXT" || answer.type === "SIGNATURE" ? "is-wide" : ""}`}>
                         <dt>{answer.question}</dt>
-                        <dd><AnswerValue answer={answer} /></dd>
+                        {answer.hidden
+                          ? <dd className="is-hidden"><i className="bi bi-lock" aria-hidden="true" /> {answer.hiddenLabel || IDENTITY_HIDDEN_LABEL}</dd>
+                          : <dd><AnswerValue answer={answer} /></dd>}
                       </div>
                     ))}
                   </dl>

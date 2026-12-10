@@ -121,6 +121,117 @@ function ParticipantTable({ participants, onOpen }) {
   );
 }
 
+// Someone who started an application and has not submitted it (a saved draft).
+function UnfinishedCard({ draft, onOpen }) {
+  const name = `${draft.firstName} ${draft.lastName}`.trim();
+  const failure = draft.submitFailure;
+  return (
+    <li className="pt-card is-orange">
+      <button type="button" className="pt-card-button" onClick={() => onOpen(draft.draftReference)}>
+        <span className="pt-card-top">
+          <span className="pt-avatar is-md" style={{ "--pt-avatar": getAvatarColour(name || draft.draftReference) }} aria-hidden="true">
+            {name ? getInitials(name) : <i className="bi bi-pencil-square" />}
+          </span>
+          <span className="pt-card-identity">
+            <span className="pt-card-name">{name || "Name not given yet"}</span>
+            <span className="pt-card-code">{draft.draftReference}</span>
+          </span>
+        </span>
+        <span className="pt-stage is-orange"><i className="bi bi-pencil-square" aria-hidden="true" /> Unfinished · {draft.completionPercent}% done</span>
+        <span className="pt-card-facts">
+          <span><i className={`bi ${PATHWAY_ICONS[draft.pathway] || "bi-signpost"}`} aria-hidden="true" /> {formatPathwayLabel(draft.pathway, "Pathway not chosen")}</span>
+          <span><i className="bi bi-geo-alt" aria-hidden="true" /> {draft.country || "Country not given yet"}</span>
+          <span><i className="bi bi-envelope" aria-hidden="true" /> {draft.email || "No email address"}</span>
+        </span>
+        <span className="pt-card-tags">
+          {failure && (
+            <span className="pt-tag is-failed">
+              <i className="bi bi-exclamation-octagon" aria-hidden="true" /> Submit failed{failure.count > 1 ? ` ${failure.count} times` : ""}
+            </span>
+          )}
+        </span>
+        <span className="pt-card-footer">
+          <span>Last saved {formatRelative(draft.lastSavedAt)}</span>
+          <span className="pt-card-open">Open <i className="bi bi-arrow-right" aria-hidden="true" /></span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+const UNFINISHED_PAGE = 48;
+
+/*
+ * The unfinished applications in scope, from the saved applications (they have no participant record
+ * yet). Filtered here by the search, pathway and "Submit failed" choice.
+ */
+function UnfinishedList({ token, country, pathway, search, onOpen, onSessionExpired }) {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState("");
+  const [failedOnly, setFailedOnly] = useState(false);
+  const [shownCount, setShownCount] = useState(UNFINISHED_PAGE);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    axios
+      .get(`${API_BASE_URL}/api/registrations/drafts/incomplete`, {
+        params: country ? { country } : {},
+        signal: controller.signal,
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((response) => { setRows(response.data.rows || []); setError(""); })
+      .catch((requestError) => {
+        if (axios.isCancel(requestError)) return;
+        if (requestError.response?.status === 401) { onSessionExpired(); return; }
+        setError(requestError.response?.data?.message || "We could not load the unfinished applications.");
+      });
+    return () => controller.abort();
+  }, [token, country, onSessionExpired]);
+
+  const term = search.trim().toLowerCase();
+  const matching = (rows || []).filter((row) => {
+    if (pathway && row.pathway !== pathway) return false;
+    if (failedOnly && !row.submitFailure) return false;
+    if (!term) return true;
+    return [`${row.firstName} ${row.lastName}`, row.email, row.contactNumber, row.draftReference]
+      .some((value) => String(value || "").toLowerCase().includes(term));
+  });
+  const failedCount = (rows || []).filter((row) => row.submitFailure).length;
+
+  if (error) return <div className="pt-alert" role="alert"><i className="bi bi-exclamation-triangle-fill" aria-hidden="true" /> {error}</div>;
+  if (!rows) return <p role="status">Loading unfinished applications…</p>;
+
+  return (
+    <>
+      <p className="pt-unfinished-note">
+        People who started an application and have not submitted it. They are not participants yet. Open one to see their saved answers,
+        why pressing Submit failed, and to email them the link to finish.
+      </p>
+      <div className="pt-results-bar">
+        <p role="status" aria-live="polite">
+          {matching.length ? <>Showing <strong>{Math.min(shownCount, matching.length)}</strong> of <strong>{matching.length.toLocaleString()}</strong></> : "No unfinished applications match"}
+        </p>
+        {failedCount > 0 && (
+          <label className="form-check">
+            <input type="checkbox" className="form-check-input" checked={failedOnly} onChange={(event) => { setFailedOnly(event.target.checked); setShownCount(UNFINISHED_PAGE); }} />
+            <span className="form-check-label">Only the {failedCount} whose Submit failed</span>
+          </label>
+        )}
+      </div>
+      {matching.length > 0 && (
+        <ul className="pt-grid">
+          {matching.slice(0, shownCount).map((row) => <UnfinishedCard key={row.draftReference} draft={row} onOpen={onOpen} />)}
+        </ul>
+      )}
+      {matching.length > shownCount && (
+        <p className="pt-pagination">
+          <button type="button" className="pt-button" onClick={() => setShownCount((count) => count + UNFINISHED_PAGE)}>Show more</button>
+        </p>
+      )}
+    </>
+  );
+}
+
 function Pagination({ page, totalPages, onPage }) {
   if (totalPages <= 1) return null;
   const pages = [];
@@ -214,6 +325,8 @@ function ParticipantsPage({ token, staffUser, onOpenParticipant, onSessionExpire
   const firstShown = data && data.total ? (data.page - 1) * data.pageSize + 1 : 0;
   const lastShown = data ? Math.min(data.total, data.page * data.pageSize) : 0;
   const stageCount = (key) => data?.stages?.find((stage) => stage.key === key)?.count ?? 0;
+  const showUnfinished = filters.stage === "unfinished";
+  const unfinishedMeta = getStageMeta("unfinished");
 
   return (
     <main id="main-content" className="pt-page">
@@ -246,13 +359,16 @@ function ParticipantsPage({ token, staffUser, onOpenParticipant, onSessionExpire
               </button>
             );
           })}
+          <button type="button" aria-pressed={showUnfinished} className={`is-${unfinishedMeta.tone} ${showUnfinished ? "is-active" : ""}`} onClick={() => updateFilter("stage", showUnfinished ? "" : "unfinished")}>
+            <span className="pt-dot" aria-hidden="true" /> {unfinishedMeta.label} <span className="pt-count">{data ? data.unfinishedCount ?? 0 : "…"}</span>
+          </button>
         </div>
 
         <section className="pt-toolbar" aria-label="Search and filters">
           <label className="pt-search">
             <span className="visually-hidden">Search participants</span>
             <i className="bi bi-search" aria-hidden="true" />
-            <input type="search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder={isSuperAdmin ? "Search by name, phone, email or reference" : "Search by participant code, or by name once selected"} autoComplete="off" />
+            <input type="search" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} placeholder={isSuperAdmin || showUnfinished ? "Search by name, phone, email or reference" : "Search by participant code, or by name once selected"} autoComplete="off" />
           </label>
           {!isSuperAdmin && (
             <p className="pt-privacy-note">
@@ -275,7 +391,7 @@ function ParticipantsPage({ token, staffUser, onOpenParticipant, onSessionExpire
                 {PATHWAYS.map((pathway) => <option key={pathway} value={pathway}>{formatPathwayLabel(pathway)}</option>)}
               </select>
             </label>
-            {(data?.courses?.length > 0 || filters.course) && (
+            {!showUnfinished && (data?.courses?.length > 0 || filters.course) && (
               <label className="pt-filter-wide"><span>Course and training centre</span>
                 <select className="form-select" value={filters.course} onChange={(event) => updateFilter("course", event.target.value)}>
                   <option value="">All courses</option>
@@ -284,6 +400,7 @@ function ParticipantsPage({ token, staffUser, onOpenParticipant, onSessionExpire
                 </select>
               </label>
             )}
+            {!showUnfinished && <>
             <label><span>Gender</span>
               <select className="form-select" value={filters.sex} onChange={(event) => updateFilter("sex", event.target.value)}>
                 <option value="">All genders</option>
@@ -307,9 +424,20 @@ function ParticipantsPage({ token, staffUser, onOpenParticipant, onSessionExpire
                 <option value="name">{isSuperAdmin ? "Name A–Z" : "Participant code"}</option>
               </select>
             </label>
+            </>}
           </div>
         </section>
 
+        {showUnfinished ? (
+          <UnfinishedList
+            token={token}
+            country={isSuperAdmin ? filters.country : ""}
+            pathway={filters.pathway}
+            search={filters.search}
+            onOpen={onOpenParticipant}
+            onSessionExpired={onSessionExpired}
+          />
+        ) : <>
         <div className="pt-results-bar" ref={resultsRef}>
           <p role="status" aria-live="polite">
             {loading ? "Loading participants…" : data?.total ? <>Showing <strong>{firstShown}–{lastShown}</strong> of <strong>{data.total.toLocaleString()}</strong></> : "No participants match"}
@@ -343,6 +471,7 @@ function ParticipantsPage({ token, staffUser, onOpenParticipant, onSessionExpire
         )}
 
         {data && <Pagination page={data.page} totalPages={data.totalPages} onPage={goToPage} />}
+        </>}
       </div>
     </main>
   );

@@ -997,3 +997,26 @@ html.ss-high-contrast .committee-page .ct-inel-facts small,
 html.ss-high-contrast .committee-page .ct-inel-other p.is-empty {
   color: #ffffff;
 }
+
+/* Unfinished applications: someone tried to submit and it failed. */
+.committee-page .ct-submit-failed {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #fdecec;
+  color: #7f1d1d;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.committee-page .ct-submit-failed strong {
+  display: block;
+  color: #991b1b;
+}
+
+html.ss-high-contrast .committee-page .ct-submit-failed,
+html.ss-high-contrast .committee-page .ct-submit-failed strong {
+  background: #000;
+  color: #fff;
+}

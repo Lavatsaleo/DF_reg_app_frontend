@@ -10,6 +10,8 @@ export const STAGE_META = {
   enrolled: { label: "Enrolled", tone: "green", icon: "bi-mortarboard" },
   "not-eligible": { label: "Not eligible", tone: "grey", icon: "bi-slash-circle" },
   "not-selected": { label: "Not selected", tone: "red", icon: "bi-x-circle" },
+  // Started an application and not submitted it (a saved draft, not yet a participant record).
+  unfinished: { label: "Unfinished application", tone: "orange", icon: "bi-pencil-square" },
 };
 
 export const PATHWAY_ICONS = {

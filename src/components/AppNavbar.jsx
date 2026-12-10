@@ -12,6 +12,8 @@ function AppNavbar({
   showStatusButton = true,
   onShowParticipants,
   showParticipantsButton = false,
+  onShowIssues,
+  showIssuesButton = false,
 }) {
   const isStatusPage = currentView === "status";
   const isCommitteePage = currentView === "committee";
@@ -62,6 +64,19 @@ function AppNavbar({
             >
               <i className="bi bi-people" aria-hidden="true" />
               <span className="df-nav-label">Participants</span>
+            </button>
+          )}
+
+          {showIssuesButton && onShowIssues && (
+            <button
+              type="button"
+              className={`btn df-nav-status ${currentView === "issues" ? "active" : ""}`}
+              onClick={onShowIssues}
+              title="Issue log"
+              aria-current={currentView === "issues" ? "page" : undefined}
+            >
+              <i className="bi bi-clipboard2-pulse" aria-hidden="true" />
+              <span className="df-nav-label">Issues</span>
             </button>
           )}
 
