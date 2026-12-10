@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import { API_BASE_URL } from "../config/api";
+import { formatRelative } from "../utils/participantDisplay";
 import "./Participants.css";
 import "./IssueLog.css";
 
 const COUNTRIES = ["Kenya", "Nigeria", "Ghana", "Zambia"];
+const PAGE_SIZE = 20;
 
 // Set by the super admin, who fixes the issues.
 const STATUS_META = {
-  NOT_STARTED: { label: "Not started", tone: "orange", help: "Logged, not looked at yet." },
-  IN_PROGRESS: { label: "In progress", tone: "blue", help: "Being worked on." },
-  FIXED: { label: "Fixed", tone: "green", help: "Fixed. Add a comment if the problem comes back." },
+  NOT_STARTED: { label: "Not started", tone: "orange", icon: "bi-circle", help: "Logged, not looked at yet." },
+  IN_PROGRESS: { label: "In progress", tone: "blue", icon: "bi-arrow-repeat", help: "Being worked on." },
+  FIXED: { label: "Fixed", tone: "green", icon: "bi-check-circle-fill", help: "Fixed. Add a comment if the problem comes back." },
 };
 const STATUS_ORDER = ["NOT_STARTED", "IN_PROGRESS", "FIXED"];
 const DONE = ["FIXED"];
@@ -33,6 +35,12 @@ const CATEGORY_LABELS = {
   DATA: "Wrong or missing data",
   OTHER: "Other",
 };
+
+// The tabs: every issue, then one per status.
+const TABS = [
+  { key: "ALL", label: "All issues", icon: "bi-collection" },
+  ...STATUS_ORDER.map((status) => ({ key: status, label: STATUS_META[status].label, icon: STATUS_META[status].icon, tone: STATUS_META[status].tone })),
+];
 
 const FIELD_LABELS = { status: "Status", priority: "Priority", category: "Category" };
 const EMPTY_NEW = { title: "", description: "", category: "OTHER", priority: "MEDIUM", applicationReference: "", country: "" };
@@ -102,14 +110,79 @@ function downloadCsv(issues, scope) {
   URL.revokeObjectURL(url);
 }
 
-function Badge({ meta, prefix }) {
+function StatusPill({ status }) {
+  const meta = STATUS_META[status];
   if (!meta) return null;
-  return <span className={`il-badge is-${meta.tone}`}>{prefix && <span className="visually-hidden">{prefix}: </span>}{meta.label}</span>;
+  return (
+    <span className={`il-status is-${meta.tone}`}>
+      <i className={`bi ${meta.icon}`} aria-hidden="true" /><span className="visually-hidden">Status: </span>{meta.label}
+    </span>
+  );
 }
 
-// The history of an opened issue, and the form below it: the super admin sets the status and priority
-// and comments; country admins add comments.
-function IssueDetails({ issue, canSetStatus, onSaved, onSessionExpired }) {
+function PriorityMark({ priority }) {
+  const meta = PRIORITY_META[priority];
+  if (!meta) return null;
+  return (
+    <span className={`il-priority is-${meta.tone}`}>
+      <span className="il-priority-bars" aria-hidden="true">
+        {[3, 2, 1].map((level) => <span key={level} className={3 - meta.rank >= level ? "is-on" : ""} />)}
+      </span>
+      <span className="visually-hidden">Priority: </span>{meta.label}
+    </span>
+  );
+}
+
+/*
+ * A panel that slides in from the right, over the list: one issue's details, or the new issue form.
+ * Escape or the close button closes it, and focus goes back to where it was.
+ */
+function SidePanel({ title, labelledBy, onClose, children }) {
+  const panelRef = useRef(null);
+  useEffect(() => {
+    const previous = document.activeElement;
+    panelRef.current?.querySelector("[data-autofocus]")?.focus();
+    function onKey(event) {
+      if (event.key === "Escape") onClose();
+      // Keep Tab inside the panel while it is open.
+      if (event.key === "Tab" && panelRef.current) {
+        const items = [...panelRef.current.querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")]
+          .filter((item) => !item.disabled);
+        if (!items.length) return;
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    document.body.classList.add("il-panel-open");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.classList.remove("il-panel-open");
+      previous?.focus?.();
+    };
+  }, [onClose]);
+
+  return (
+    <div className="il-overlay">
+      <button type="button" className="il-backdrop" aria-label="Close" tabIndex={-1} onClick={onClose} />
+      <aside ref={panelRef} className="il-panel" role="dialog" aria-modal="true" aria-labelledby={labelledBy}>
+        <div className="il-panel-bar">
+          <span className="il-panel-kicker">{title}</span>
+          <button type="button" className="il-close" onClick={onClose}>
+            <i className="bi bi-x-lg" aria-hidden="true" /><span className="visually-hidden">Close</span>
+          </button>
+        </div>
+        <div className="il-panel-body">{children}</div>
+      </aside>
+    </div>
+  );
+}
+
+// One issue: what happened, the history, and the update form (status and priority for the super
+// admin; a comment for everyone).
+function IssueDetails({ issue, isSuperAdmin, onSaved, onSessionExpired }) {
   const [form, setForm] = useState({ status: issue.status, priority: issue.priority, note: "" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -122,11 +195,11 @@ function IssueDetails({ issue, canSetStatus, onSaved, onSessionExpired }) {
     event.preventDefault();
     setError("");
     const body = { note: form.note };
-    if (canSetStatus) {
+    if (isSuperAdmin) {
       ["status", "priority"].forEach((field) => { if (form[field] !== issue[field]) body[field] = form[field]; });
     }
     if (Object.keys(body).length === 1 && !form.note.trim()) {
-      setError(canSetStatus ? "Nothing to save: change the status or write a comment." : "Write a comment first.");
+      setError(isSuperAdmin ? "Nothing to save: change the status or write a comment." : "Write a comment first.");
       return;
     }
     setSaving(true);
@@ -147,71 +220,168 @@ function IssueDetails({ issue, canSetStatus, onSaved, onSessionExpired }) {
 
   const idPrefix = `il-${issue.id}`;
   return (
-    <div className="il-details">
-      <div className="il-details-main">
+    <>
+      <header className="il-issue-head">
+        <p className="il-issue-ref">{issue.reference} · {issue.country}</p>
+        <h2 id="il-panel-title" tabIndex={-1} data-autofocus>{issue.title}</h2>
+        <div className="il-issue-tags">
+          <StatusPill status={issue.status} />
+          <PriorityMark priority={issue.priority} />
+          <span className="il-tag">{CATEGORY_LABELS[issue.category] || issue.category}</span>
+          {issue.applicationReference && <span className="il-tag is-mono">{issue.applicationReference}</span>}
+        </div>
+      </header>
+
+      <section className="il-block">
         <h3 className="il-subhead">What happened</h3>
         <p className="il-description">{issue.description}</p>
-
-        <h3 className="il-subhead">Comments and changes</h3>
-        <ol className="il-history">
-          <li>
-            <span className="il-history-when">{formatDate(issue.createdAt, true)}</span>
-            <span><strong>{issue.reportedByName}</strong> logged the issue.</span>
-          </li>
-          {issue.updates.map((item) => (
-            <li key={item.id}>
-              <span className="il-history-when">{formatDate(item.createdAt, true)}</span>
-              <span>
-                <strong>{item.authorName}</strong>
-                {item.changes.length > 0 && <span className="il-history-changes">{item.changes.map(describeChange).join(" · ")}</span>}
-                {item.note && <span className="il-history-note">{item.note}</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
-      </div>
+      </section>
 
       <form className="il-update" onSubmit={save} noValidate>
-        <h3 className="il-subhead">{canSetStatus ? "Update this issue" : "Add a comment"}</h3>
-        {canSetStatus ? (
+        <h3 className="il-subhead">{isSuperAdmin ? "Update" : "Add a comment"}</h3>
+        {isSuperAdmin ? (
           <>
-            <fieldset className="il-status-choice">
-              <legend>Status</legend>
+            <fieldset className="il-segmented">
+              <legend className="visually-hidden">Status</legend>
               {STATUS_ORDER.map((status) => (
-                <label key={status} className={`il-status-option is-${STATUS_META[status].tone} ${form.status === status ? "is-chosen" : ""}`}>
+                <label key={status} className={`is-${STATUS_META[status].tone} ${form.status === status ? "is-chosen" : ""}`}>
                   <input type="radio" name={`${idPrefix}-status`} value={status} checked={form.status === status} onChange={() => update("status", status)} />
-                  <span>{STATUS_META[status].label}</span>
+                  <i className={`bi ${STATUS_META[status].icon}`} aria-hidden="true" /> {STATUS_META[status].label}
                 </label>
               ))}
             </fieldset>
-            <label htmlFor={`${idPrefix}-priority`} className="il-field il-priority-field">
+            <label htmlFor={`${idPrefix}-priority`} className="il-inline-field">
               <span>Priority</span>
-              <select id={`${idPrefix}-priority`} className="form-select" value={form.priority} onChange={(event) => update("priority", event.target.value)}>
+              <select id={`${idPrefix}-priority`} className="form-select form-select-sm" value={form.priority} onChange={(event) => update("priority", event.target.value)}>
                 {PRIORITY_ORDER.map((priority) => <option key={priority} value={priority}>{PRIORITY_META[priority].label}</option>)}
               </select>
             </label>
           </>
         ) : (
-          <p className="il-hint">The programme team sets the status when they work on it. Add anything new here, for example more applicants affected.</p>
+          <p className="il-hint">The programme team sets the status as they work on it. Add anything new, for example more applicants affected.</p>
         )}
-        <label htmlFor={`${idPrefix}-note`} className="il-field">
-          <span>Comment {canSetStatus && <small>(optional)</small>}</span>
-          <textarea
-            id={`${idPrefix}-note`}
-            className="form-control"
-            rows={3}
-            maxLength={5000}
-            value={form.note}
-            onChange={(event) => update("note", event.target.value)}
-            placeholder={canSetStatus ? "For example: fixed the upload limit; ask the applicant to try again." : "For example: two more applicants called about this today."}
-          />
-        </label>
+        <label htmlFor={`${idPrefix}-note`} className="visually-hidden">Comment</label>
+        <textarea
+          id={`${idPrefix}-note`}
+          className="form-control"
+          rows={3}
+          maxLength={5000}
+          value={form.note}
+          onChange={(event) => update("note", event.target.value)}
+          placeholder={isSuperAdmin ? "Comment (optional): what was done, or what the country office should tell applicants." : "Write a comment…"}
+        />
         {error && <p className="il-error" role="alert">{error}</p>}
         <button type="submit" className="btn ss-btn-primary" disabled={saving}>
-          <i className="bi bi-check2" aria-hidden="true" /> {saving ? "Saving…" : canSetStatus ? "Save" : "Add comment"}
+          <i className="bi bi-check2" aria-hidden="true" /> {saving ? "Saving…" : isSuperAdmin ? "Save" : "Add comment"}
         </button>
       </form>
-    </div>
+
+      <section className="il-block">
+        <h3 className="il-subhead">History</h3>
+        <ol className="il-timeline">
+          {[...issue.updates].reverse().map((item) => {
+            const statusChange = item.changes.find((change) => change.field === "status");
+            return (
+              <li key={item.id} className={statusChange ? `is-${STATUS_META[statusChange.to]?.tone || "grey"}` : ""}>
+                <span className="il-timeline-head"><strong>{item.authorName}</strong> <span>{formatDate(item.createdAt, true)}</span></span>
+                {item.changes.length > 0 && <span className="il-timeline-changes">{item.changes.map(describeChange).join(" · ")}</span>}
+                {item.note && <span className="il-timeline-note">{item.note}</span>}
+              </li>
+            );
+          })}
+          <li className="is-start">
+            <span className="il-timeline-head"><strong>{issue.reportedByName}</strong> <span>{formatDate(issue.createdAt, true)}</span></span>
+            <span className="il-timeline-changes">Logged the issue</span>
+          </li>
+        </ol>
+      </section>
+    </>
+  );
+}
+
+function NewIssueForm({ isSuperAdmin, onCreated, onSessionExpired }) {
+  const [draft, setDraft] = useState(EMPTY_NEW);
+  const [error, setError] = useState("");
+  const [creating, setCreating] = useState(false);
+
+  function update(field, value) {
+    setDraft((current) => ({ ...current, [field]: value }));
+  }
+
+  async function submit(event) {
+    event.preventDefault();
+    setError("");
+    if (draft.title.trim().length < 5) return setError("Give the issue a short title (at least 5 characters).");
+    if (draft.description.trim().length < 10) return setError("Describe the issue: what happened, where, and who it affects.");
+    if (isSuperAdmin && !draft.country) return setError("Choose the country this issue is about.");
+    setCreating(true);
+    try {
+      const response = await axios.post(`${API_BASE_URL}/api/issues`, draft);
+      onCreated(response.data.issue, response.data.message);
+    } catch (requestError) {
+      if (requestError.response?.status === 401) {
+        onSessionExpired?.();
+        return undefined;
+      }
+      setError(requestError.response?.data?.message || "The issue could not be logged. Please try again.");
+    } finally {
+      setCreating(false);
+    }
+    return undefined;
+  }
+
+  return (
+    <form className="il-new" onSubmit={submit} noValidate>
+      <h2 id="il-panel-title">Log an issue</h2>
+      <label htmlFor="il-new-title" className="il-field">
+        <span>Short title</span>
+        <input id="il-new-title" data-autofocus className="form-control" maxLength={200} value={draft.title} onChange={(event) => update("title", event.target.value)} placeholder="For example: Test link shows an error" />
+      </label>
+      <label htmlFor="il-new-description" className="il-field">
+        <span>What happened?</span>
+        <textarea id="il-new-description" className="form-control" rows={5} maxLength={5000} value={draft.description} onChange={(event) => update("description", event.target.value)} placeholder="What were you or the applicant trying to do, what went wrong, any error message, and how many people it affects." />
+      </label>
+      <div className="il-form-grid">
+        {isSuperAdmin && (
+          <label htmlFor="il-new-country" className="il-field">
+            <span>Country</span>
+            <select id="il-new-country" className="form-select" value={draft.country} onChange={(event) => update("country", event.target.value)}>
+              <option value="">Choose…</option>
+              {COUNTRIES.map((item) => <option key={item}>{item}</option>)}
+            </select>
+          </label>
+        )}
+        <label htmlFor="il-new-category" className="il-field">
+          <span>Category</span>
+          <select id="il-new-category" className="form-select" value={draft.category} onChange={(event) => update("category", event.target.value)}>
+            {Object.entries(CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label htmlFor="il-new-reference" className="il-field">
+          <span>Application reference <small>(optional)</small></span>
+          <input id="il-new-reference" className="form-control" maxLength={60} value={draft.applicationReference} onChange={(event) => update("applicationReference", event.target.value)} placeholder="APP-DF-2026-…" />
+        </label>
+      </div>
+      <fieldset className="il-priority-choice">
+        <legend>How urgent is it?</legend>
+        <div className="il-priority-options">
+        {PRIORITY_ORDER.map((priority) => (
+          <label key={priority} className={`is-${PRIORITY_META[priority].tone} ${draft.priority === priority ? "is-chosen" : ""}`}>
+            <input type="radio" name="il-new-priority" value={priority} checked={draft.priority === priority} onChange={() => update("priority", priority)} />
+            <span>
+              <strong>{PRIORITY_META[priority].label}</strong>
+              <small>{PRIORITY_META[priority].help}</small>
+            </span>
+          </label>
+        ))}
+        </div>
+      </fieldset>
+      <p className="il-hint"><i className="bi bi-shield-lock" aria-hidden="true" /> Do not include passwords. Use the application reference rather than an applicant&apos;s ID number.</p>
+      {error && <p className="il-error" role="alert">{error}</p>}
+      <button type="submit" className="btn ss-btn-primary" disabled={creating}>
+        <i className="bi bi-send" aria-hidden="true" /> {creating ? "Logging…" : "Log the issue"}
+      </button>
+    </form>
   );
 }
 
@@ -224,18 +394,14 @@ function IssueLogPage({ staffUser, onSessionExpired }) {
   const [issues, setIssues] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [country, setCountry] = useState("");
-  const [statusFilter, setStatusFilter] = useState("ACTIVE");
+  const [tab, setTab] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("priority");
-  const [openId, setOpenId] = useState("");
+  const [page, setPage] = useState(1);
+  const [panel, setPanel] = useState(null); // { kind: "issue", id } or { kind: "new" }
   const [notice, setNotice] = useState("");
-  const [showForm, setShowForm] = useState(false);
-  const [draft, setDraft] = useState(EMPTY_NEW);
-  const [formError, setFormError] = useState("");
-  const [creating, setCreating] = useState(false);
-  const titleRef = useRef(null);
 
   const load = useCallback((signal) => axios
     .get(`${API_BASE_URL}/api/issues${country ? `?country=${encodeURIComponent(country)}` : ""}`, { signal })
@@ -259,23 +425,24 @@ function IssueLogPage({ staffUser, onSessionExpired }) {
   }, [load]);
 
   useEffect(() => {
-    if (showForm) window.requestAnimationFrame(() => titleRef.current?.focus());
-  }, [showForm]);
+    if (!notice) return undefined;
+    const timer = window.setTimeout(() => setNotice(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
 
   const all = useMemo(() => issues || [], [issues]);
   const counts = useMemo(() => {
-    const totals = Object.fromEntries(STATUS_ORDER.map((status) => [status, 0]));
+    const totals = { ALL: all.length, ...Object.fromEntries(STATUS_ORDER.map((status) => [status, 0])) };
     all.forEach((issue) => { totals[issue.status] = (totals[issue.status] || 0) + 1; });
     return totals;
   }, [all]);
-  const activeCount = all.filter((issue) => !DONE.includes(issue.status)).length;
+  const openCount = all.length - counts.FIXED;
   const urgentCount = all.filter((issue) => !DONE.includes(issue.status) && ["CRITICAL", "HIGH"].includes(issue.priority)).length;
 
   const shown = useMemo(() => {
     const term = search.trim().toLowerCase();
     const list = all.filter((issue) => {
-      if (statusFilter === "ACTIVE" && DONE.includes(issue.status)) return false;
-      if (statusFilter && statusFilter !== "ACTIVE" && issue.status !== statusFilter) return false;
+      if (tab !== "ALL" && issue.status !== tab) return false;
       if (priorityFilter && issue.priority !== priorityFilter) return false;
       if (categoryFilter && issue.category !== categoryFilter) return false;
       if (!term) return true;
@@ -285,47 +452,41 @@ function IssueLogPage({ staffUser, onSessionExpired }) {
     const byDate = (field) => (a, b) => new Date(b[field]) - new Date(a[field]);
     if (sort === "newest") return list.sort(byDate("createdAt"));
     if (sort === "updated") return list.sort(byDate("updatedAt"));
+    // Open issues first, most urgent first, then newest.
     return list.sort((a, b) =>
       (DONE.includes(a.status) - DONE.includes(b.status)) ||
       (PRIORITY_META[a.priority].rank - PRIORITY_META[b.priority].rank) ||
       byDate("createdAt")(a, b));
-  }, [all, statusFilter, priorityFilter, categoryFilter, search, sort]);
+  }, [all, tab, priorityFilter, categoryFilter, search, sort]);
 
-  function updateDraft(field, value) {
-    setDraft((current) => ({ ...current, [field]: value }));
+  const totalPages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = shown.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const filtered = Boolean(priorityFilter || categoryFilter || search.trim());
+  const openIssue = panel?.kind === "issue" ? all.find((issue) => issue.id === panel.id) : null;
+  const closePanel = useCallback(() => setPanel(null), []);
+
+  function chooseTab(key) {
+    setTab(key);
+    setPage(1);
   }
 
-  async function createIssue(event) {
-    event.preventDefault();
-    setFormError("");
-    if (draft.title.trim().length < 5) return setFormError("Give the issue a short title (at least 5 characters).");
-    if (draft.description.trim().length < 10) return setFormError("Describe the issue: what happened, where, and who it affects.");
-    if (isSuperAdmin && !draft.country) return setFormError("Choose the country this issue is about.");
-    setCreating(true);
-    try {
-      const response = await axios.post(`${API_BASE_URL}/api/issues`, draft);
-      const created = response.data.issue;
-      setIssues((current) => [created, ...(current || [])]);
-      setDraft(EMPTY_NEW);
-      setShowForm(false);
-      setStatusFilter("ACTIVE");
-      setOpenId(created.id);
-      setNotice(response.data.message || "Issue logged.");
-    } catch (error) {
-      if (error.response?.status === 401) {
-        onSessionExpired?.();
-        return undefined;
-      }
-      setFormError(error.response?.data?.message || "The issue could not be logged. Please try again.");
-    } finally {
-      setCreating(false);
-    }
-    return undefined;
+  function handleCreated(created, message) {
+    setIssues((current) => [created, ...(current || [])]);
+    setPanel({ kind: "issue", id: created.id });
+    setNotice(message || `${created.reference} logged.`);
   }
 
   function handleSaved(updated, message) {
     setIssues((current) => (current || []).map((issue) => (issue.id === updated.id ? updated : issue)));
-    setNotice(message || "Issue updated.");
+    setNotice(message || `${updated.reference} updated.`);
+  }
+
+  function clearFilters() {
+    setPriorityFilter("");
+    setCategoryFilter("");
+    setSearch("");
+    setPage(1);
   }
 
   const scopeLabel = isSuperAdmin ? (country || "All countries") : `${staffUser?.country || "Your country"} only`;
@@ -333,175 +494,176 @@ function IssueLogPage({ staffUser, onSessionExpired }) {
   return (
     <main id="main-content" className="pt-page il-page">
       <div className="pt-shell">
-        <header className="pt-hero">
-          <div className="pt-hero-text">
-            <p className="pt-eyebrow"><i className="bi bi-clipboard2-pulse" aria-hidden="true" /> Live system support</p>
+        <header className="il-header">
+          <div>
+            <p className="pt-eyebrow"><i className="bi bi-clipboard2-pulse" aria-hidden="true" /> Live system support · {scopeLabel}</p>
             <h1>Issue log</h1>
-            <p className="pt-hero-lead">Log problems with the registration system, such as a page not working, emails not arriving or wrong data, and follow each one until it is fixed.</p>
-            <p className="pt-scope"><i className="bi bi-globe-africa" aria-hidden="true" /> {scopeLabel}</p>
+            <p className="il-lead">Problems with the registration system, followed until they are fixed.</p>
           </div>
-          <dl className="pt-hero-stats">
-            <div><dt>Not yet fixed</dt><dd>{issues ? activeCount : "—"}</dd></div>
-            <div><dt>Critical or high</dt><dd>{issues ? urgentCount : "—"}</dd></div>
-            <div><dt>In progress</dt><dd>{issues ? counts.IN_PROGRESS : "—"}</dd></div>
-            <div><dt>Fixed</dt><dd>{issues ? counts.FIXED : "—"}</dd></div>
-          </dl>
+          <div className="il-header-actions">
+            <button type="button" className="btn ss-btn-outline" onClick={() => downloadCsv(shown, country || (isSuperAdmin ? "" : staffUser?.country))} disabled={!shown.length}>
+              <i className="bi bi-download" aria-hidden="true" /> Download
+            </button>
+            <button type="button" className="btn ss-btn-primary" onClick={() => setPanel({ kind: "new" })}>
+              <i className="bi bi-plus-lg" aria-hidden="true" /> Log an issue
+            </button>
+          </div>
         </header>
 
-        <div className="il-actions">
-          <button type="button" className="btn ss-btn-primary" onClick={() => { setShowForm((value) => !value); setFormError(""); }} aria-expanded={showForm} aria-controls="il-new">
-            <i className={`bi ${showForm ? "bi-x-lg" : "bi-plus-lg"}`} aria-hidden="true" /> {showForm ? "Cancel" : "Log an issue"}
-          </button>
-          <button type="button" className="btn ss-btn-outline" onClick={() => downloadCsv(shown, country || (isSuperAdmin ? "" : staffUser?.country))} disabled={!shown.length}>
-            <i className="bi bi-download" aria-hidden="true" /> Download {shown.length === all.length ? "the log" : `these ${shown.length}`} (CSV)
-          </button>
-        </div>
+        <dl className="il-summary">
+          <div className="is-open"><dt>Open</dt><dd>{issues ? openCount : "—"}</dd></div>
+          <div className="is-urgent"><dt>Critical or high, open</dt><dd>{issues ? urgentCount : "—"}</dd></div>
+          <div className="is-progress"><dt>In progress</dt><dd>{issues ? counts.IN_PROGRESS : "—"}</dd></div>
+          <div className="is-fixed"><dt>Fixed</dt><dd>{issues ? counts.FIXED : "—"}</dd></div>
+        </dl>
 
-        {notice && <p className="il-notice" role="status"><i className="bi bi-check-circle" aria-hidden="true" /> {notice}</p>}
+        {notice && <p className="il-toast" role="status"><i className="bi bi-check-circle-fill" aria-hidden="true" /> {notice}</p>}
 
-        {showForm && (
-          <form id="il-new" className="il-new" onSubmit={createIssue} noValidate>
-            <h2>Log an issue</h2>
-            <div className="il-form-grid">
-              <label htmlFor="il-new-title" className="il-span-2">
-                <span>Short title</span>
-                <input id="il-new-title" ref={titleRef} className="form-control" maxLength={200} value={draft.title} onChange={(event) => updateDraft("title", event.target.value)} placeholder="For example: Test link shows an error" />
-              </label>
-              {isSuperAdmin && (
-                <label htmlFor="il-new-country">
-                  <span>Country</span>
-                  <select id="il-new-country" className="form-select" value={draft.country} onChange={(event) => updateDraft("country", event.target.value)}>
-                    <option value="">Choose…</option>
-                    {COUNTRIES.map((item) => <option key={item}>{item}</option>)}
-                  </select>
-                </label>
-              )}
-              <label htmlFor="il-new-category">
-                <span>Category</span>
-                <select id="il-new-category" className="form-select" value={draft.category} onChange={(event) => updateDraft("category", event.target.value)}>
-                  {Object.entries(CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
-              </label>
-              <label htmlFor="il-new-priority">
-                <span>Priority</span>
-                <select id="il-new-priority" className="form-select" value={draft.priority} onChange={(event) => updateDraft("priority", event.target.value)} aria-describedby="il-new-priority-help">
-                  {PRIORITY_ORDER.map((priority) => <option key={priority} value={priority}>{PRIORITY_META[priority].label}</option>)}
-                </select>
-              </label>
-              <label htmlFor="il-new-reference">
-                <span>Application reference <small>(optional)</small></span>
-                <input id="il-new-reference" className="form-control" maxLength={60} value={draft.applicationReference} onChange={(event) => updateDraft("applicationReference", event.target.value)} placeholder="APP-DF-2026-…" />
-              </label>
-            </div>
-            <p id="il-new-priority-help" className="il-hint"><strong>{PRIORITY_META[draft.priority].label}:</strong> {PRIORITY_META[draft.priority].help}</p>
-            <label htmlFor="il-new-description" className="il-field">
-              <span>What happened?</span>
-              <textarea id="il-new-description" className="form-control" rows={5} maxLength={5000} value={draft.description} onChange={(event) => updateDraft("description", event.target.value)} placeholder="What were you or the applicant trying to do, what went wrong, any error message, and how many people it affects." />
-            </label>
-            <p className="il-hint">Do not include passwords. Use the application reference rather than an applicant&apos;s ID number.</p>
-            {formError && <p className="il-error" role="alert">{formError}</p>}
-            <button type="submit" className="btn ss-btn-primary" disabled={creating}>
-              <i className="bi bi-send" aria-hidden="true" /> {creating ? "Logging…" : "Log the issue"}
-            </button>
-          </form>
-        )}
-
-        <div className="pt-stage-bar" role="group" aria-label="Filter by status">
-          <button type="button" aria-pressed={statusFilter === "ACTIVE"} className={statusFilter === "ACTIVE" ? "is-active" : ""} onClick={() => setStatusFilter("ACTIVE")}>
-            Not yet fixed <span className="pt-count">{issues ? activeCount : "…"}</span>
-          </button>
-          {STATUS_ORDER.map((status) => {
-            const active = statusFilter === status;
-            return (
-              <button key={status} type="button" aria-pressed={active} className={`is-${STATUS_META[status].tone} ${active ? "is-active" : ""}`} onClick={() => setStatusFilter(active ? "ACTIVE" : status)}>
-                <span className="pt-dot" aria-hidden="true" /> {STATUS_META[status].label} <span className="pt-count">{counts[status]}</span>
+        <section className="il-board" aria-label="Issues">
+          <div className="il-tabs" role="tablist" aria-label="Issues by status">
+            {TABS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.key}
+                className={`${item.tone ? `is-${item.tone}` : ""} ${tab === item.key ? "is-active" : ""}`}
+                onClick={() => chooseTab(item.key)}
+              >
+                <i className={`bi ${item.icon}`} aria-hidden="true" /> {item.label}
+                <span className="il-tab-count">{issues ? counts[item.key] : "…"}</span>
               </button>
-            );
-          })}
-          <button type="button" aria-pressed={statusFilter === ""} className={statusFilter === "" ? "is-active" : ""} onClick={() => setStatusFilter("")}>
-            All <span className="pt-count">{issues ? all.length : "…"}</span>
-          </button>
-        </div>
+            ))}
+          </div>
 
-        <section className="pt-toolbar" aria-label="Search and filters">
-          <label className="pt-search">
-            <span className="visually-hidden">Search issues</span>
-            <i className="bi bi-search" aria-hidden="true" />
-            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by issue number, title, description or application reference" autoComplete="off" />
-          </label>
-          <div className="pt-filters">
+          <div className="il-toolbar">
+            <label className="il-search">
+              <span className="visually-hidden">Search issues</span>
+              <i className="bi bi-search" aria-hidden="true" />
+              <input type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Search issues" autoComplete="off" />
+            </label>
             {isSuperAdmin && (
-              <label><span>Country</span>
-                <select className="form-select" value={country} onChange={(event) => setCountry(event.target.value)}>
+              <label className="il-select">
+                <span className="visually-hidden">Country</span>
+                <select className="form-select form-select-sm" value={country} onChange={(event) => { setCountry(event.target.value); setPage(1); }}>
                   <option value="">All countries</option>
                   {COUNTRIES.map((item) => <option key={item}>{item}</option>)}
                 </select>
               </label>
             )}
-            <label><span>Priority</span>
-              <select className="form-select" value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value)}>
-                <option value="">All priorities</option>
+            <label className="il-select">
+              <span className="visually-hidden">Priority</span>
+              <select className="form-select form-select-sm" value={priorityFilter} onChange={(event) => { setPriorityFilter(event.target.value); setPage(1); }}>
+                <option value="">Any priority</option>
                 {PRIORITY_ORDER.map((priority) => <option key={priority} value={priority}>{PRIORITY_META[priority].label}</option>)}
               </select>
             </label>
-            <label><span>Category</span>
-              <select className="form-select" value={categoryFilter} onChange={(event) => setCategoryFilter(event.target.value)}>
-                <option value="">All categories</option>
+            <label className="il-select">
+              <span className="visually-hidden">Category</span>
+              <select className="form-select form-select-sm" value={categoryFilter} onChange={(event) => { setCategoryFilter(event.target.value); setPage(1); }}>
+                <option value="">Any category</option>
                 {Object.entries(CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <label><span>Sort by</span>
-              <select className="form-select" value={sort} onChange={(event) => setSort(event.target.value)}>
-                <option value="priority">Priority, then newest</option>
+            <label className="il-select">
+              <span className="visually-hidden">Sort by</span>
+              <select className="form-select form-select-sm" value={sort} onChange={(event) => setSort(event.target.value)}>
+                <option value="priority">Most urgent first</option>
                 <option value="newest">Newest first</option>
                 <option value="updated">Recently updated</option>
               </select>
             </label>
+            {filtered && <button type="button" className="il-clear" onClick={clearFilters}>Clear</button>}
           </div>
+
+          {loadError && <p className="il-error" role="alert">{loadError}</p>}
+
+          {!issues && !loadError && <p className="il-loading" role="status">Loading issues…</p>}
+
+          {issues && (shown.length === 0 ? (
+            <div className="il-empty">
+              <i className="bi bi-clipboard-check" aria-hidden="true" />
+              <h2>{all.length === 0 ? "No issues logged yet" : filtered ? "No issue matches" : `No ${tab === "ALL" ? "" : STATUS_META[tab].label.toLowerCase()} issues`}</h2>
+              <p>{all.length === 0 ? "When something in the system is not working, press Log an issue." : filtered ? "Change the search or clear the filters." : "Nothing here right now."}</p>
+            </div>
+          ) : (
+            <>
+              <table className="il-table">
+                <caption className="visually-hidden">Issues. Select an issue to open it.</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Issue</th>
+                    {isSuperAdmin && <th scope="col">Country</th>}
+                    <th scope="col">Priority</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Logged</th>
+                    <th scope="col">Activity</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageRows.map((issue) => {
+                    const done = DONE.includes(issue.status);
+                    const comments = issue.updates.filter((update) => update.note).length;
+                    return (
+                      <tr key={issue.id} className={`is-${PRIORITY_META[issue.priority]?.tone || "grey"} ${done ? "is-done" : ""} ${openIssue?.id === issue.id ? "is-selected" : ""}`}>
+                        <th scope="row">
+                          <button type="button" className="il-row-open" onClick={() => setPanel({ kind: "issue", id: issue.id })}>
+                            <span className="il-row-title">{issue.title}</span>
+                            <span className="il-row-sub">{issue.reference} · {CATEGORY_LABELS[issue.category] || issue.category}</span>
+                          </button>
+                        </th>
+                        {isSuperAdmin && <td data-label="Country">{issue.country}</td>}
+                        <td data-label="Priority"><PriorityMark priority={issue.priority} /></td>
+                        <td data-label="Status"><StatusPill status={issue.status} /></td>
+                        <td data-label="Logged">
+                          <span className="il-cell-main">{formatDate(issue.createdAt)}</span>
+                          <span className="il-cell-sub">{issue.reportedByName}</span>
+                        </td>
+                        <td data-label="Activity">
+                          <span className="il-cell-main">{done && issue.resolvedAt ? `Fixed ${formatRelative(issue.resolvedAt)}` : `Updated ${formatRelative(issue.updatedAt)}`}</span>
+                          <span className="il-cell-sub">
+                            <i className="bi bi-chat-left-text" aria-hidden="true" /> {comments} {comments === 1 ? "comment" : "comments"}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              <div className="il-footer">
+                <p role="status">
+                  {shown.length <= PAGE_SIZE
+                    ? `${shown.length} ${shown.length === 1 ? "issue" : "issues"}`
+                    : `${(currentPage - 1) * PAGE_SIZE + 1}–${Math.min(currentPage * PAGE_SIZE, shown.length)} of ${shown.length} issues`}
+                </p>
+                {totalPages > 1 && (
+                  <nav className="il-pager" aria-label="Issue pages">
+                    <button type="button" onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1}>
+                      <i className="bi bi-chevron-left" aria-hidden="true" /><span className="visually-hidden">Previous page</span>
+                    </button>
+                    <span>Page {currentPage} of {totalPages}</span>
+                    <button type="button" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= totalPages}>
+                      <i className="bi bi-chevron-right" aria-hidden="true" /><span className="visually-hidden">Next page</span>
+                    </button>
+                  </nav>
+                )}
+              </div>
+            </>
+          ))}
         </section>
-
-        {loadError && <p className="il-error" role="alert">{loadError}</p>}
-
-        {issues && (shown.length === 0 ? (
-          <div className="il-empty">
-            <i className="bi bi-clipboard-check" aria-hidden="true" />
-            <h2>{all.length ? "No issue matches these filters" : "No issues logged yet"}</h2>
-            <p>{all.length ? "Change the filters or the search." : "When something in the system is not working, press Log an issue."}</p>
-          </div>
-        ) : (
-          <ul className="il-list" aria-label="Issues">
-            {shown.map((issue) => {
-              const open = openId === issue.id;
-              return (
-                <li key={issue.id} className={`il-card is-${PRIORITY_META[issue.priority]?.tone || "grey"} ${DONE.includes(issue.status) ? "is-done" : ""}`}>
-                  <button type="button" className="il-card-head" aria-expanded={open} aria-controls={`il-body-${issue.id}`} onClick={() => setOpenId(open ? "" : issue.id)}>
-                    <span className="il-card-top">
-                      <span className="il-ref">{issue.reference}</span>
-                      <Badge meta={PRIORITY_META[issue.priority]} prefix="Priority" />
-                      <Badge meta={STATUS_META[issue.status]} prefix="Status" />
-                      {isSuperAdmin && <span className="il-country"><i className="bi bi-geo-alt" aria-hidden="true" /> {issue.country}</span>}
-                    </span>
-                    <span className="il-title">{issue.title}</span>
-                    <span className="il-meta">
-                      <span>{CATEGORY_LABELS[issue.category] || issue.category}</span>
-                      <span>Logged by {issue.reportedByName}, {formatDate(issue.createdAt)}</span>
-                      {issue.resolvedAt && issue.status === "FIXED" && <span>Fixed {formatDate(issue.resolvedAt)}</span>}
-                      {issue.applicationReference && <span>{issue.applicationReference}</span>}
-                      {issue.updates.length > 0 && <span>{issue.updates.length} {issue.updates.length === 1 ? "update" : "updates"}, last {formatDate(issue.updatedAt)}</span>}
-                    </span>
-                    <span className="il-toggle" aria-hidden="true"><i className={`bi ${open ? "bi-chevron-up" : "bi-chevron-down"}`} /></span>
-                  </button>
-                  {open && (
-                    <div id={`il-body-${issue.id}`}>
-                      <IssueDetails key={issue.updatedAt} issue={issue} canSetStatus={isSuperAdmin} onSaved={handleSaved} onSessionExpired={onSessionExpired} />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        ))}
       </div>
+
+      {panel?.kind === "new" && (
+        <SidePanel title="New issue" labelledBy="il-panel-title" onClose={closePanel}>
+          <NewIssueForm isSuperAdmin={isSuperAdmin} onCreated={handleCreated} onSessionExpired={onSessionExpired} />
+        </SidePanel>
+      )}
+      {openIssue && (
+        <SidePanel title={isSuperAdmin ? "Issue · you can set the status" : "Issue"} labelledBy="il-panel-title" onClose={closePanel}>
+          <IssueDetails key={openIssue.updatedAt} issue={openIssue} isSuperAdmin={isSuperAdmin} onSaved={handleSaved} onSessionExpired={onSessionExpired} />
+        </SidePanel>
+      )}
     </main>
   );
 }
