@@ -563,7 +563,11 @@ function StatusCheckPage({ onBackHome, onStartApplication, onResumeDraft, mode =
                   {codeError ? (
                     <div id="verification-code-error" className="invalid-feedback d-block" role="alert">{codeError}</div>
                   ) : (
-                    <p id="verification-code-help" className="form-text">The code expires in 10 minutes.</p>
+                    <p id="verification-code-help" className="form-text">
+                      The code expires in 10 minutes. No email after a few minutes? Check your spam or junk folder. If it is not there,
+                      choose &ldquo;Use different details&rdquo; and try the email address you used in the application (or your mobile number
+                      if you tried the email), as the details must match the application exactly.
+                    </p>
                   )}
                   <div className="ss-otp-actions">
                     <button type="button" className="btn ss-link-button" onClick={requestCode} disabled={loading || resendIn > 0}>

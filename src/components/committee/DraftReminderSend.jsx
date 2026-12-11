@@ -14,7 +14,7 @@ const TEXT = {
     <><strong>{plural(waiting, "person has", "people have")}</strong> an unfinished application saved and could not continue, or have not come back to it.</>
   ),
   nobodyWaiting: "Nobody needs a reminder right now.",
-  explainer: "Each gets an email with a link to Continue my application, with their saved reference filled in. They then ask for a code, which arrives straight away. Nobody is reminded more than once a week.",
+  explainer: "Each gets an email with a link to Continue my application, with their saved reference filled in. They then ask for a code by email. Reminders also go out automatically once a day, and nobody gets more than one in 24 hours.",
   skippedLabel: "had already finished or were reminded",
   sendVerb: "Remind",
   personOne: "person",

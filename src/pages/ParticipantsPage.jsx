@@ -44,6 +44,17 @@ function StagePill({ stage, status }) {
   );
 }
 
+// Not eligible: whether staff still have to decide to terminate or continue the application.
+function DecisionTag({ decision }) {
+  if (decision === "decision-needed") {
+    return <span className="pt-tag is-decision"><i className="bi bi-hourglass-split" aria-hidden="true" /> Decision needed</span>;
+  }
+  if (decision === "terminated") {
+    return <span className="pt-tag is-terminated"><i className="bi bi-x-octagon" aria-hidden="true" /> Terminated</span>;
+  }
+  return null;
+}
+
 function ParticipantCard({ participant, onOpen }) {
   const meta = getStageMeta(participant.stage);
   const test = participant.skillsTest;
@@ -67,6 +78,7 @@ function ParticipantCard({ participant, onOpen }) {
           <span><i className="bi bi-person" aria-hidden="true" /> {[participant.sex, participant.age ? `${participant.age} years` : null].filter(Boolean).join(" · ") || "Not recorded"}</span>
         </span>
         <span className="pt-card-tags">
+          <DecisionTag decision={participant.eligibilityDecision} />
           {participant.hasDisability && <span className="pt-tag is-teal"><i className="bi bi-universal-access" aria-hidden="true" /> Disability reported</span>}
           {test && test.status !== "IN_PROGRESS" && (
             <span className={`pt-tag ${test.passed ? "is-green" : "is-red"}`}>Test {Math.round(test.percentage)}%</span>
@@ -108,7 +120,7 @@ function ParticipantTable({ participants, onOpen }) {
                   </span>
                 </button>
               </th>
-              <td><StagePill stage={p.stage} status={p.status} /></td>
+              <td><StagePill stage={p.stage} status={p.status} />{p.eligibilityDecision && <span className="pt-table-sub"><DecisionTag decision={p.eligibilityDecision} /></span>}</td>
               <td>{formatPathwayLabel(p.pathway, "—")}{p.preferredCourse && <span className="pt-table-sub">{p.preferredCourse}</span>}</td>
               <td>{[p.region, p.country].filter(Boolean).join(", ") || "—"}</td>
               <td>{[p.sex, p.age].filter(Boolean).join(" · ") || "—"}</td>

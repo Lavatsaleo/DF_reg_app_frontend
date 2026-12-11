@@ -20,7 +20,7 @@ const FILTERS = [
   { id: "submit-failed", label: "Tried to submit, but it failed" },
   { id: "can-remind", label: "Can be sent the link" },
   { id: "ready", label: "In the next reminder run" },
-  { id: "reminded-recently", label: "Reminded in the last 7 days" },
+  { id: "reminded-recently", label: "Reminded in the last 24 hours" },
   { id: "no-email", label: "No email address" },
   { id: "already-applied", label: "Already applied" },
 ];

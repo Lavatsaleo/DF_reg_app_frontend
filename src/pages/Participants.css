@@ -949,6 +949,8 @@ html.ss-high-contrast .pp-muted { color: #000; }
 .ua-notice.is-error { background: var(--tone-red-bg); color: var(--tone-red); }
 .ua-answers { margin-top: 18px; }
 .pt-card-tags .pt-tag.is-failed { background: var(--tone-red-bg); color: var(--tone-red); }
+.pt-page .pt-tag.is-decision { background: var(--tone-orange-bg); color: var(--tone-orange); }
+.pt-page .pt-tag.is-terminated { background: var(--tone-red-bg); color: var(--tone-red); }
 .pt-unfinished-note { margin: 0 0 14px; color: var(--pt-muted); }
 @media (max-width: 860px) {
   .ua-grid { grid-template-columns: minmax(0, 1fr); }
@@ -958,3 +960,17 @@ html.ss-high-contrast .ua-problems li,
 html.ss-high-contrast .ua-ok,
 html.ss-high-contrast .ua-problem-line,
 html.ss-high-contrast .ua-notice { background: #000; color: #fff; border-color: #fff; }
+
+/* Eligibility decision on the profile: terminate or continue a not-eligible application. */
+.pp-eligibility-decision { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--pt-line, #e3e0ea); display: grid; gap: 12px; }
+.pp-eligibility-decision fieldset { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.pp-eligibility-decision legend { font-weight: 800; font-size: 0.95rem; margin-bottom: 10px; float: none; width: 100%; }
+.pp-decision-choice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 2px solid var(--pt-line, #e3e0ea); border-radius: 12px; cursor: pointer; background: #fff; }
+.pp-decision-choice input { margin-top: 4px; accent-color: #403a60; }
+.pp-decision-choice span { display: grid; gap: 2px; font-size: 0.9rem; }
+.pp-decision-choice.is-chosen { border-color: #403a60; background: #f5f3fa; }
+.pp-decision-choice:focus-within { outline: 3px solid #ffc72c; outline-offset: 2px; }
+.pp-decision-effect { margin: 0; padding: 10px 12px; border-radius: 10px; background: #f5f3fa; font-size: 0.9rem; }
+.pp-decision-note { display: grid; gap: 6px; font-weight: 700; font-size: 0.9rem; }
+.pp-eligibility-decision .pt-button { justify-self: start; }
+html.ss-high-contrast .pp-decision-choice, html.ss-high-contrast .pp-decision-effect { background: #000; color: #fff; border-color: #fff; }

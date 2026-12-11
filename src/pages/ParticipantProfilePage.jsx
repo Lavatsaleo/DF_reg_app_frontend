@@ -278,18 +278,117 @@ function EmailFixer({ participant, token, onSessionExpired, onChanged }) {
   );
 }
 
-function OverviewTab({ profile, token, onSessionExpired, onEmailChanged }) {
+const MIN_DECISION_NOTE = 10;
+
+/*
+ * Eligible or not eligible. If not, the reasons, and staff decide: terminate the application or let it
+ * continue. Applications held because an answer could not be checked automatically (education
+ * "Other", an unusual age) are not eligible until someone decides.
+ */
+function EligibilityCard({ profile, token, onSessionExpired, onDecided }) {
   const p = profile.participant;
   const e = profile.eligibility;
+  const [decision, setDecision] = useState("");
+  const [note, setNote] = useState("");
+  const [state, setState] = useState({ busy: false, message: "", tone: "" });
+  const continued = e.staffReview?.decision === "CONTINUE";
+  const terminated = e.staffReview?.decision === "TERMINATE";
+  const notEligible = !continued && (e.needsCheck || p.status === "INELIGIBLE");
+  const decisionNeeded = notEligible && !terminated;
+  const isTestPathway = ["PHYSICAL_ACADEMY", "VIRTUAL_ACADEMY"].includes(p.pathway);
+
+  const verdict = continued
+    ? { tone: "pass", icon: "bi-check-circle-fill", text: "Eligible: continued after a staff review" }
+    : notEligible
+      ? { tone: "fail", icon: "bi-x-circle-fill", text: terminated ? "Not eligible: application terminated" : "Not eligible: decision needed" }
+      : { tone: "pass", icon: "bi-check-circle-fill", text: "Eligible" };
+
+  const decisionEffect = decision === "CONTINUE"
+    ? isTestPathway
+      ? "The application reopens. They are emailed that they are eligible, with their Basic IT Skills Test link (or, if they already took the test, that it goes to committee review)."
+      : "The application reopens and goes to committee review. They are emailed that they are eligible."
+    : decision === "TERMINATE"
+      ? e.needsCheck || profile.outcome?.emailStatus !== "SENT"
+        ? "The application is closed as not eligible, and they are emailed the reasons."
+        : "The application stays closed. They were already emailed the reasons, so no new email is sent."
+      : "";
+
+  async function submit(event) {
+    event.preventDefault();
+    if (!decision) { setState({ busy: false, tone: "bad", message: "Choose whether to continue or terminate the application." }); return; }
+    if (note.trim().length < MIN_DECISION_NOTE) { setState({ busy: false, tone: "bad", message: `Write a short note on why (at least ${MIN_DECISION_NOTE} characters). It is kept with the decision.` }); return; }
+    setState({ busy: true, message: "", tone: "" });
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/api/committee/ineligible/${encodeURIComponent(p.id)}/review`,
+        { decision, note: note.trim() },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setState({ busy: false, tone: "ok", message: response.data?.message || "Decision saved." });
+      onDecided?.();
+    } catch (error) {
+      if (error.response?.status === 401) { onSessionExpired(); return; }
+      setState({ busy: false, tone: "bad", message: error.response?.data?.message || "We could not save this decision. Please try again." });
+    }
+  }
+
+  return (
+    <InfoCard title="Eligibility" icon="bi-clipboard-check" className={verdict.tone === "pass" ? "is-pass" : "is-fail"}>
+      <p className={`pp-verdict is-${verdict.tone}`}>
+        <i className={`bi ${verdict.icon}`} aria-hidden="true" />
+        {verdict.text}
+      </p>
+      <dl className="pp-fields">
+        <Field label="Checked on">{formatDate(e.screenedAt)}</Field>
+        <Field label="Duplicate check">{e.duplicateCheckStatus === "NO_MATCH" ? "No duplicate found" : formatStatusLabel(e.duplicateCheckStatus)}</Field>
+        {e.reasons?.length > 0 ? (
+          <Field label={continued ? "Why it was found not eligible" : "Why not eligible"} wide>
+            <ul className="pp-reason-list">{e.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+          </Field>
+        ) : notEligible && e.reason && <Field label="Why not eligible" wide>{e.reason}</Field>}
+        {e.staffReview && (
+          <Field label="Decision" wide>
+            {continued ? "Continued" : "Terminated"}
+            {[e.staffReview.reviewedByName, formatDate(e.staffReview.reviewedAt)].filter(Boolean).length ? ` by ${[e.staffReview.reviewedByName, formatDate(e.staffReview.reviewedAt)].filter(Boolean).join(", ")}` : ""}
+            {e.staffReview.note && <span className="pp-review-note">“{e.staffReview.note}”</span>}
+          </Field>
+        )}
+      </dl>
+
+      {decisionNeeded && (
+        <form className="pp-eligibility-decision" onSubmit={submit} noValidate>
+          <fieldset>
+            <legend>Decide: terminate the application, or let it continue?</legend>
+            <label className={`pp-decision-choice ${decision === "CONTINUE" ? "is-chosen" : ""}`}>
+              <input type="radio" name="eligibility-decision" value="CONTINUE" checked={decision === "CONTINUE"} onChange={() => setDecision("CONTINUE")} />
+              <span><strong>Continue</strong> They are eligible after all</span>
+            </label>
+            <label className={`pp-decision-choice ${decision === "TERMINATE" ? "is-chosen" : ""}`}>
+              <input type="radio" name="eligibility-decision" value="TERMINATE" checked={decision === "TERMINATE"} onChange={() => setDecision("TERMINATE")} />
+              <span><strong>Terminate</strong> They are not eligible</span>
+            </label>
+          </fieldset>
+          {decisionEffect && <p className="pp-decision-effect" role="note">{decisionEffect}</p>}
+          <label className="pp-decision-note">
+            <span>Why (kept with the decision)</span>
+            <textarea className="form-control" rows={3} maxLength={2000} value={note} onChange={(event) => setNote(event.target.value)} placeholder="For example: checked the certificate, the course is equivalent to a diploma." />
+          </label>
+          <button type="submit" className="pt-button is-primary" disabled={state.busy}>
+            {state.busy ? "Saving…" : "Save decision"}
+          </button>
+        </form>
+      )}
+      {state.message && (
+        <p className={state.tone === "bad" ? "pp-error-text" : "pp-ok-text"} role={state.tone === "bad" ? "alert" : "status"}>{state.message}</p>
+      )}
+    </InfoCard>
+  );
+}
+
+function OverviewTab({ profile, token, onSessionExpired, onEmailChanged, onDecided }) {
+  const p = profile.participant;
   const H = Boolean(p.identityHidden);
   const disability = [p.disabilityType, p.otherDisabilityType].filter(Boolean).join(", ");
-  const verdict = e.staffReview?.decision === "CONTINUE"
-    ? { tone: "pass", icon: "bi-check-circle-fill", text: "Continued after a staff review" }
-    : e.needsCheck
-      ? { tone: "check", icon: "bi-search", text: "Needs a check by the programme team" }
-      : e.isEligible
-        ? { tone: "pass", icon: "bi-check-circle-fill", text: "Met the eligibility criteria" }
-        : { tone: "fail", icon: "bi-x-circle-fill", text: "Did not meet the eligibility criteria" };
   return (
     <div className="pp-overview">
       {profile.outcome && (
@@ -348,28 +447,7 @@ function OverviewTab({ profile, token, onSessionExpired, onEmailChanged }) {
         </dl>
       </InfoCard>
 
-      <InfoCard title="Eligibility check" icon="bi-clipboard-check" className={verdict.tone === "pass" ? "is-pass" : "is-fail"}>
-        <p className={`pp-verdict is-${verdict.tone}`}>
-          <i className={`bi ${verdict.icon}`} aria-hidden="true" />
-          {verdict.text}
-        </p>
-        <dl className="pp-fields">
-          <Field label="Checked on">{formatDate(e.screenedAt)}</Field>
-          <Field label="Duplicate check">{e.duplicateCheckStatus === "NO_MATCH" ? "No duplicate found" : formatStatusLabel(e.duplicateCheckStatus)}</Field>
-          {e.staffReview && (
-            <Field label="Staff decision" wide>
-              {e.staffReview.decision === "CONTINUE" ? "Continued" : "Terminated"}
-              {[e.staffReview.reviewedByName, formatDate(e.staffReview.reviewedAt)].filter(Boolean).length ? ` by ${[e.staffReview.reviewedByName, formatDate(e.staffReview.reviewedAt)].filter(Boolean).join(", ")}` : ""}
-              {e.staffReview.note && <span className="pp-review-note">“{e.staffReview.note}”</span>}
-            </Field>
-          )}
-          {e.reasons?.length > 0 ? (
-            <Field label={e.staffReview?.decision === "CONTINUE" ? "What the system flagged" : e.needsCheck ? "To check" : "Reasons"} wide>
-              <ul className="pp-reason-list">{e.reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
-            </Field>
-          ) : e.reason && <Field label="Reason" wide>{e.reason}</Field>}
-        </dl>
-      </InfoCard>
+      <EligibilityCard profile={profile} token={token} onSessionExpired={onSessionExpired} onDecided={onDecided} />
     </div>
   );
 }
@@ -770,6 +848,8 @@ function ParticipantProfilePage({ participantId, token, onBack, onSessionExpired
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("overview");
+  // Bumped after an eligibility decision, to load the profile again.
+  const [reloadKey, setReloadKey] = useState(0);
   const headingRef = useRef(null);
 
   useEffect(() => {
@@ -783,7 +863,7 @@ function ParticipantProfilePage({ participantId, token, onBack, onSessionExpired
         setError(requestError.response?.data?.message || "We could not load this profile. Please try again.");
       });
     return () => controller.abort();
-  }, [participantId, token, onSessionExpired]);
+  }, [participantId, token, onSessionExpired, reloadKey]);
 
   // Screen reader and keyboard users start at the person's name once the profile loads.
   useEffect(() => {
@@ -916,6 +996,7 @@ function ParticipantProfilePage({ participantId, token, onBack, onSessionExpired
               token={token}
               onSessionExpired={onSessionExpired}
               onEmailChanged={(email) => setProfile((current) => ({ ...current, participant: { ...current.participant, email } }))}
+              onDecided={() => setReloadKey((value) => value + 1)}
             />
           )}
           {tab === "forms" && <FormsTab forms={profile.forms} />}
