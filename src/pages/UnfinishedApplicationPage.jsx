@@ -16,18 +16,29 @@ import "./Participants.css";
 
 const HIDDEN_LABEL = "Only super admins see this";
 
+// What happened to an application staff submitted for the person, by its new status.
+const SUBMITTED_OUTCOMES = {
+  ELIGIBLE_PENDING_SKILLS_TEST: "It passed the eligibility check. Their next step is the Basic IT Skills Test.",
+  PENDING_REVIEW: "Some answers need an eligibility check by staff. It is in the not-eligible list for a decision.",
+  INELIGIBLE: "It did not pass the eligibility check. It is in the not-eligible list for a decision, as when anyone submits.",
+};
+
 /*
  * An application someone started and has not submitted (a saved draft), opened from the Participants
  * directory: their contact details, the saved answers, whether pressing Submit failed and why, and
  * the answers Submit would refuse, so staff can talk them through it or email them the link.
  */
-function UnfinishedApplicationPage({ draftReference, token, staffUser, onBack, onSessionExpired }) {
+function UnfinishedApplicationPage({ draftReference, token, staffUser, onBack, onOpenParticipant, onSessionExpired }) {
   const isSuperAdmin = staffUser?.role === "ADMIN";
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [confirmed, setConfirmed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [submitted, setSubmitted] = useState(null);
   const headingRef = useRef(null);
 
   useEffect(() => {
@@ -52,7 +63,7 @@ function UnfinishedApplicationPage({ draftReference, token, staffUser, onBack, o
   const loaded = Boolean(draft);
   useEffect(() => {
     if (loaded) headingRef.current?.focus();
-  }, [loaded]);
+  }, [loaded, submitted]);
 
   async function sendLink() {
     setSending(true);
@@ -70,6 +81,26 @@ function UnfinishedApplicationPage({ draftReference, token, staffUser, onBack, o
     } finally {
       setSending(false);
       setReloadKey((value) => value + 1);
+    }
+  }
+
+  // Submits the saved answers for the person (their own Submit keeps failing). The server runs the
+  // same checks, screening and emails as when they press Submit.
+  async function submitForApplicant() {
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/api/participants/drafts/${encodeURIComponent(draftReference)}/submit`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setSubmitted(response.data);
+    } catch (requestError) {
+      if (requestError.response?.status === 401) { onSessionExpired(); return; }
+      setSubmitError(requestError.response?.data?.message || "The application could not be submitted. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -96,6 +127,46 @@ function UnfinishedApplicationPage({ draftReference, token, staffUser, onBack, o
         <div className="pt-shell">
           {back}
           <div className="pp-hero is-skeleton" role="status"><span className="visually-hidden">Loading the unfinished application…</span></div>
+        </div>
+      </main>
+    );
+  }
+
+  if (submitted) {
+    const outcome = submitted.toCommittee
+      ? "It passed the eligibility check and went to the selection committee for review."
+      : SUBMITTED_OUTCOMES[submitted.status] || "The application was submitted.";
+    const email = submitted.confirmationEmail || {};
+    return (
+      <main id="main-content" className="pt-page">
+        <div className="pt-shell">
+          {back}
+          <section className="pp-card ua-submitted" aria-labelledby="ua-submitted-title">
+            <h1 id="ua-submitted-title" ref={headingRef} tabIndex="-1">
+              <i className="bi bi-check-circle" aria-hidden="true" /> Application submitted for {draft.name || "the applicant"}
+            </h1>
+            {submitted.applicationReference && (
+              <p className="pp-id"><span>Application reference</span><strong>{submitted.applicationReference}</strong><CopyButton value={submitted.applicationReference} label="application reference" /></p>
+            )}
+            <p>{outcome}</p>
+            <ul className="ua-submitted-emails">
+              {submitted.status === "ELIGIBLE_PENDING_SKILLS_TEST" && (
+                <li>{submitted.testInvitationEmailSent ? "The Basic IT Skills Test link was emailed to them." : "The Basic IT Skills Test link could not be emailed. Resend it from their profile."}</li>
+              )}
+              {submitted.status === "INELIGIBLE" ? (
+                <li>They were emailed the eligibility result, as when anyone submits.</li>
+              ) : email.sent ? (
+                <li>They were emailed that their application has been submitted, with the reference and the next step.</li>
+              ) : (
+                <li>The email telling them it was submitted could not be sent{email.reason ? ` (${email.reason})` : ""}. Contact them by phone.</li>
+              )}
+            </ul>
+            {submitted.applicantId && onOpenParticipant && (
+              <button type="button" className="pt-button is-primary" onClick={() => onOpenParticipant(submitted.applicantId)}>
+                <i className="bi bi-person-vcard" aria-hidden="true" /> Open their application
+              </button>
+            )}
+          </section>
         </div>
       </main>
     );
@@ -190,6 +261,27 @@ function UnfinishedApplicationPage({ draftReference, token, staffUser, onBack, o
             )}
             {draft.completionPercent === 100 && problems.length > 0 && (
               <p className="ua-muted">&ldquo;100% done&rdquo; counts the questions that have an answer. It does not check that each answer is in the right format, which is why it can show 100% while Submit is refused.</p>
+            )}
+
+            {draft.canSubmitForApplicant && (
+              <div className="ua-staff-submit">
+                <h4 className="ua-subhead">Submit it for them</h4>
+                <p>
+                  If their own Submit keeps failing, you can send these saved answers for them. They go through the same checks as
+                  when they press Submit: eligibility, the skills test link, and the duplicate check. They are then emailed that the
+                  application was submitted, with the next step. No documents are attached; those are collected at participant registration.
+                </p>
+                <label className="ua-confirm">
+                  <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+                  <span>I have checked with {draft.name || "the person"} that they want this application submitted as it is.</span>
+                </label>
+                {submitError && (
+                  <p className="ua-notice is-error" role="alert"><i className="bi bi-exclamation-triangle" aria-hidden="true" /> {submitError}</p>
+                )}
+                <button type="button" className="pt-button is-primary" onClick={submitForApplicant} disabled={!confirmed || submitting}>
+                  <i className="bi bi-send-check" aria-hidden="true" /> {submitting ? "Submitting…" : "Submit the application for them"}
+                </button>
+              </div>
             )}
           </section>
 

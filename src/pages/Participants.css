@@ -974,3 +974,13 @@ html.ss-high-contrast .ua-notice { background: #000; color: #fff; border-color: 
 .pp-decision-note { display: grid; gap: 6px; font-weight: 700; font-size: 0.9rem; }
 .pp-eligibility-decision .pt-button { justify-self: start; }
 html.ss-high-contrast .pp-decision-choice, html.ss-high-contrast .pp-decision-effect { background: #000; color: #fff; border-color: #fff; }
+
+/* Staff submitting a saved application for the person (their own Submit keeps failing). */
+.ua-staff-submit { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--pt-line, #e3e0ea); }
+.ua-staff-submit > p { margin: 0 0 10px; }
+.ua-confirm { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; font-weight: 700; cursor: pointer; }
+.ua-confirm input { width: 20px; height: 20px; margin-top: 2px; flex: none; }
+.ua-submitted h1 { display: flex; gap: 10px; align-items: center; font-size: 1.35rem; margin: 0 0 12px; }
+.ua-submitted h1 .bi { color: var(--tone-green); }
+.ua-submitted .pp-id { margin: 0 0 12px; }
+.ua-submitted-emails { margin: 0 0 14px; padding-left: 20px; }

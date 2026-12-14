@@ -571,6 +571,7 @@ function App() {
           token={staffSession?.token}
           staffUser={staffSession?.user}
           onBack={handleShowParticipants}
+          onOpenParticipant={handleOpenParticipant}
           onSessionExpired={handleSessionExpired}
         />
       ) : currentView === "participants" && participantId ? (
