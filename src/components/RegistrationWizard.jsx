@@ -9,7 +9,7 @@ function isEmpty(value) {
   return (
     value === undefined ||
     value === null ||
-    value === "" ||
+    (typeof value === "string" && value.trim() === "") ||
     (Array.isArray(value) && value.length === 0)
   );
 }
@@ -394,6 +394,41 @@ function RegistrationWizard({
     goToStep(nextStep);
   }
 
+  /*
+   * The step buttons at the top. Going back is always allowed. Going forward is allowed only if every
+   * page from this one up to the chosen one is complete and correct, and no answer on them ends the
+   * application: the same checks as Save & continue, so no page with an error can be skipped.
+   */
+  function openStep(index) {
+    if (index <= activeStep) {
+      goToStep(index);
+      return;
+    }
+    if (isDuplicateStatus) {
+      setDismissedDuplicateStatus("");
+      return;
+    }
+    for (let step = activeStep; step < Math.min(index, reviewStepIndex); step += 1) {
+      const [, questions] = sectionEntries[step];
+      const blocking = getBlockingFeedback(sectionEntries[step]);
+      if (blocking) {
+        if (step !== activeStep) goToStep(step);
+        setIneligibleDialog(blocking);
+        return;
+      }
+      if (!onValidateQuestions(questions)) {
+        setAnnouncement("Please complete the highlighted questions before moving on.");
+        if (step === activeStep) pendingInvalidFocusRef.current = true;
+        else {
+          reviewErrorFocusRef.current = true;
+          goToStep(step);
+        }
+        return;
+      }
+    }
+    goToStep(index);
+  }
+
   function handleWizardSubmit(event) {
     if (isDuplicateStatus) {
       event.preventDefault();
@@ -436,19 +471,26 @@ function RegistrationWizard({
     );
   }
 
+  // The eligibility result for one page: a "not eligible" result wins over a "needs review" note.
+  function getPageFeedback(entry) {
+    if (!entry) return null;
+    const pageEligibilityFeedback = entry[0] === "Eligibility check"
+      ? getEarlyEligibilityFeedback(answers, selectedPathway, entry[1])
+      : null;
+    const answerRuleFeedback = getAnswerRuleFeedback(answers, entry[1]);
+    return pageEligibilityFeedback?.type === "not-eligible" ? pageEligibilityFeedback : answerRuleFeedback || pageEligibilityFeedback;
+  }
+  function getBlockingFeedback(entry) {
+    const feedback = getPageFeedback(entry);
+    return feedback?.type === "not-eligible" ? feedback : null;
+  }
+
   const sectionStatuses = sectionEntries.map(([, questions], index) =>
     getSectionStatus(questions, answers, fieldErrors, activeStep === index)
   );
 
   const currentSectionEntry = sectionEntries[activeStep] || null;
-  const pageEligibilityFeedback =
-    currentSectionEntry?.[0] === "Eligibility check"
-      ? getEarlyEligibilityFeedback(answers, selectedPathway, currentSectionEntry[1])
-      : null;
-  const answerRuleFeedback = currentSectionEntry ? getAnswerRuleFeedback(answers, currentSectionEntry[1]) : null;
-  // A "not eligible" result wins over a "needs review" note.
-  const earlyEligibilityFeedback =
-    pageEligibilityFeedback?.type === "not-eligible" ? pageEligibilityFeedback : answerRuleFeedback || pageEligibilityFeedback;
+  const earlyEligibilityFeedback = getPageFeedback(currentSectionEntry);
 
   return (
     <form
@@ -531,7 +573,7 @@ function RegistrationWizard({
                 <button
                   id={`wizard-section-button-${index}`}
                   type="button"
-                  onClick={() => canOpen && goToStep(index)}
+                  onClick={() => canOpen && openStep(index)}
                   disabled={!canOpen}
                   aria-current={isCurrent ? "step" : undefined}
                 >

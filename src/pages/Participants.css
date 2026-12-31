@@ -984,3 +984,6 @@ html.ss-high-contrast .pp-decision-choice, html.ss-high-contrast .pp-decision-ef
 .ua-submitted h1 .bi { color: var(--tone-green); }
 .ua-submitted .pp-id { margin: 0 0 12px; }
 .ua-submitted-emails { margin: 0 0 14px; padding-left: 20px; }
+
+/* Reopening a skills test that ended because the time ran out. */
+.pp-minutes-input { max-width: 120px; }

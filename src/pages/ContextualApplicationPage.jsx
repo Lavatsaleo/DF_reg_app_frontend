@@ -51,6 +51,14 @@ function containsOther(value) {
   return String(value || "").toLowerCase().startsWith("other");
 }
 
+// The order of the stages, for telling a browser Back from a browser Forward.
+const FLOW_PHASES = ["country", "country-info", "consent", "assistance", "application"];
+function getFlowPosition(phase, step) {
+  return FLOW_PHASES.indexOf(phase) * 1000 + (phase === "application" ? Math.max(0, Number(step) || 0) : 0);
+}
+// Each history entry of the application gets a rising number, so a browser Forward can be told from Back.
+let currentFlowIndex = 0;
+
 function getApplicationFlowState() {
   return window.history.state?.digitalFuturesApplicationFlow || null;
 }
@@ -59,6 +67,8 @@ function writeApplicationFlowState(pathwayId, phase, step = 0, mode = "push") {
   const currentState = window.history.state && typeof window.history.state === "object"
     ? window.history.state
     : {};
+  const hereIndex = Number(currentState.digitalFuturesApplicationFlow?.index) || 0;
+  currentFlowIndex = mode === "replace" ? hereIndex : hereIndex + 1;
   const nextState = {
     ...currentState,
     digitalFutures: true,
@@ -66,6 +76,7 @@ function writeApplicationFlowState(pathwayId, phase, step = 0, mode = "push") {
       pathwayId,
       phase,
       step: Math.max(0, Number(step) || 0),
+      index: currentFlowIndex,
     },
   };
 
@@ -241,6 +252,16 @@ function ContextualApplicationPage({
       const flow = event.state?.digitalFuturesApplicationFlow;
       if (!flow || flow.pathwayId !== selectedPathway.id) return;
 
+      // The browser Forward button to a later page would skip the checks on Save & continue (an answer
+      // changed after going back could be left wrong), so it is undone: the applicant uses Save & continue.
+      const flowIndex = Number(flow.index) || 0;
+      const isForward = flowIndex > currentFlowIndex;
+      if (isForward && getFlowPosition(flow.phase, flow.step) > getFlowPosition(entryStage, currentStep)) {
+        window.history.back();
+        return;
+      }
+      currentFlowIndex = flowIndex;
+
       setEditingConsent(false);
       setEntryError("");
 
@@ -256,7 +277,7 @@ function ContextualApplicationPage({
 
     window.addEventListener("popstate", handleApplicationHistory);
     return () => window.removeEventListener("popstate", handleApplicationHistory);
-  }, [onStepChange, selectedPathway.id]);
+  }, [onStepChange, selectedPathway.id, entryStage, currentStep]);
 
   useEffect(() => {
     const flow = getApplicationFlowState();

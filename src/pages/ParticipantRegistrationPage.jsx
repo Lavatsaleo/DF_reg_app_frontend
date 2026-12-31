@@ -61,11 +61,12 @@ function containsOther(value) {
   return String(value || "").toLowerCase().startsWith("other");
 }
 
+// Spaces only count as empty, as on the server (which would otherwise refuse the form at Submit).
 function isEmpty(value) {
   return (
     value === undefined ||
     value === null ||
-    value === "" ||
+    (typeof value === "string" && value.trim() === "") ||
     (Array.isArray(value) && value.length === 0)
   );
 }
@@ -626,8 +627,31 @@ function ParticipantRegistrationPage({ initialToken = "", onBackHome, onCheckSta
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
+  /*
+   * The progress bar. Going back is always allowed; going forward only when every page from this one
+   * up to the chosen one passes the same checks as Continue, so no page with an error is skipped.
+   */
   function openStepFromProgress(index) {
     if (index < 1 || index > furthestStep) return;
+    const currentIndex = stage === "consent" ? 0 : stage === "review" ? modules.length + 1 : activeModule + 1;
+    if (index > currentIndex) {
+      if (stage === "consent") {
+        const message = validateConsent();
+        if (message) {
+          setSubmitMessage(message);
+          return;
+        }
+      }
+      for (let step = Math.max(1, currentIndex); step < index && step <= modules.length; step += 1) {
+        const pageErrors = findModuleErrors(getModuleQuestions(step - 1));
+        if (Object.keys(pageErrors).length > 0) {
+          if (step !== currentIndex) goToStep(step);
+          setErrors(pageErrors);
+          focusFirstError(pageErrors);
+          return;
+        }
+      }
+    }
     goToStep(index);
   }
 
@@ -666,10 +690,29 @@ function ParticipantRegistrationPage({ initialToken = "", onBackHome, onCheckSta
     }
   }
 
-  function validateModule() {
+  function getModuleQuestions(moduleIndex) {
+    const pageModule = modules[moduleIndex];
+    if (!pageModule) return [];
+    return questions.filter((question) => question.section === pageModule.title && isQuestionVisible(question, answers));
+  }
+
+  function focusFirstError(pageErrors) {
+    const firstCode = Object.keys(pageErrors)[0];
+    // Two frames: the page with the error may be opening in this same click.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      const card = document.getElementById(`${firstCode}-registration-card`);
+      card?.scrollIntoView({ behavior: "smooth", block: "center" });
+      // Focus the first invalid control so its error (linked by aria-describedby) is read out.
+      const control = card?.querySelector("input:not([type=hidden]), select, textarea, button");
+      control?.focus({ preventScroll: true });
+    }));
+  }
+
+  // What is wrong on one page: the same rules the server checks at Submit.
+  function findModuleErrors(pageQuestions) {
     const nextErrors = {};
 
-    for (const question of currentQuestions) {
+    for (const question of pageQuestions) {
       if (!question.required) continue;
 
       if (question.responseType === "FILE") {
@@ -688,31 +731,30 @@ function ParticipantRegistrationPage({ initialToken = "", onBackHome, onCheckSta
     }
 
     // "None of the above" (or a question's other exclusive answer) cannot be combined with other choices.
-    for (const question of currentQuestions) {
+    for (const question of pageQuestions) {
       const value = answers[question.questionCode];
       const numberProblem = getNumberProblem(question, value);
       if (numberProblem && !nextErrors[question.questionCode]) {
         nextErrors[question.questionCode] = numberProblem;
+      }
+      if (question.responseType === "DATE" && !isEmpty(value) && Number.isNaN(new Date(value).getTime()) && !nextErrors[question.questionCode]) {
+        nextErrors[question.questionCode] = "Enter a valid date.";
       }
       if (question.exclusiveOption && Array.isArray(value) && value.includes(question.exclusiveOption) && value.length > 1) {
         nextErrors[question.questionCode] = `${question.exclusiveOption} cannot be selected together with another option.`;
       }
     }
 
-    setErrors(nextErrors);
+    return nextErrors;
+  }
 
+  function validateModule() {
+    const nextErrors = findModuleErrors(currentQuestions);
+    setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      window.requestAnimationFrame(() => {
-        const firstCode = Object.keys(nextErrors)[0];
-        const card = document.getElementById(`${firstCode}-registration-card`);
-        card?.scrollIntoView({ behavior: "smooth", block: "center" });
-        // Focus the first invalid control so its error (linked by aria-describedby) is read out.
-        const control = card?.querySelector("input:not([type=hidden]), select, textarea, button");
-        control?.focus({ preventScroll: true });
-      });
+      focusFirstError(nextErrors);
       return false;
     }
-
     return true;
   }
 

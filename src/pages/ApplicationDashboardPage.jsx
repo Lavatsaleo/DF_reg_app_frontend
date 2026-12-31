@@ -5,6 +5,7 @@ import ApplicationRegionMap from '../components/ApplicationRegionMap';
 import ApplicationTrendChart from '../components/ApplicationTrendChart';
 import DashboardAccessPanel from '../components/DashboardAccessPanel';
 import ApiAccessPanel from '../components/ApiAccessPanel';
+import EmailReportsPanel from '../components/EmailReportsPanel';
 import './ApplicationDashboard.css';
 const COUNTRIES = ['Kenya', 'Nigeria', 'Ghana', 'Zambia'];
 const PATHWAY_NAMES = { PHYSICAL_ACADEMY: 'Physical Academy', VIRTUAL_ACADEMY: 'Virtual Academy', DIGITAL_ENTREPRENEURSHIP: 'Digital Entrepreneurship', UNKNOWN: 'Not recorded' };
@@ -65,6 +66,11 @@ function CoursesCard({ courses = [], split, tooltip }) {
 function Metric({ label, value, note, icon, tone }) {
   return <article className={`df-metric ${tone}`}><div className="df-metric-top"><span>{label}</span><i className={`bi ${icon}`} aria-hidden="true" /></div><strong>{value}</strong><p>{note}</p></article>;
 }
+const TABS = ['insights', 'access', 'reports'];
+function tabFromHash() {
+  const hash = window.location.hash.replace('#', '');
+  return TABS.includes(hash) ? hash : 'insights';
+}
 export default function ApplicationDashboardPage({ staffUser, token, onStaffLogout, onSessionExpired, onShowCommittee }) {
   // Country admins and country viewers are locked to one country; the API enforces the same rule.
   const fixedCountry = ['VIEWER', 'COUNTRY_ADMIN'].includes(staffUser?.role) ? staffUser.country || '' : '';
@@ -80,22 +86,23 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const isAdmin = staffUser?.role === 'ADMIN';
-  // Super admins get a second tab for dashboard users and API keys; #access opens it directly.
-  const [tab, setTab] = useState(() => (isAdmin && window.location.hash === '#access' ? 'access' : 'insights'));
+  // Super admins also get Access management (#access) and Email reports (#reports).
+  const [tab, setTab] = useState(() => (isAdmin ? tabFromHash() : 'insights'));
   function chooseTab(next) {
     setTab(next);
-    window.history.replaceState(window.history.state, '', next === 'access' ? '#access' : window.location.pathname + window.location.search);
+    window.history.replaceState(window.history.state, '', next === 'insights' ? window.location.pathname + window.location.search : `#${next}`);
   }
   useEffect(() => {
     if (!isAdmin) return undefined;
-    const onHashChange = () => setTab(window.location.hash === '#access' ? 'access' : 'insights');
+    const onHashChange = () => setTab(tabFromHash());
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [isAdmin]);
   function onTabKeyDown(event) {
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     event.preventDefault();
-    const next = event.key === 'Home' ? 'insights' : event.key === 'End' ? 'access' : tab === 'insights' ? 'access' : 'insights';
+    const at = TABS.indexOf(tab);
+    const next = event.key === 'Home' ? TABS[0] : event.key === 'End' ? TABS[TABS.length - 1] : TABS[(at + (event.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length];
     chooseTab(next);
     document.getElementById(`df-tab-${next}`)?.focus();
   }
@@ -127,6 +134,7 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
       {isAdmin && <div className="df-dashboard-tabs" role="tablist" aria-label="Dashboard sections" onKeyDown={onTabKeyDown}>
         <button type="button" role="tab" id="df-tab-insights" aria-controls="df-panel-insights" aria-selected={tab === 'insights'} tabIndex={tab === 'insights' ? 0 : -1} onClick={() => chooseTab('insights')}><i className="bi bi-bar-chart-line" aria-hidden="true" /> Programme insights</button>
         <button type="button" role="tab" id="df-tab-access" aria-controls="df-panel-access" aria-selected={tab === 'access'} tabIndex={tab === 'access' ? 0 : -1} onClick={() => chooseTab('access')}><i className="bi bi-shield-lock" aria-hidden="true" /> Access management</button>
+        <button type="button" role="tab" id="df-tab-reports" aria-controls="df-panel-reports" aria-selected={tab === 'reports'} tabIndex={tab === 'reports' ? 0 : -1} onClick={() => chooseTab('reports')}><i className="bi bi-envelope-paper" aria-hidden="true" /> Email reports</button>
       </div>}
       {tab === 'insights' && <div id="df-panel-insights" {...(isAdmin ? { role: 'tabpanel', 'aria-labelledby': 'df-tab-insights' } : {})}>
       <section className="df-dashboard-filters" aria-label="Dashboard filters">
@@ -172,6 +180,10 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
         <p className="df-access-intro">Decide who can see this dashboard and who can pull data into R. Only super admins see this tab.</p>
         <DashboardAccessPanel token={token} onSessionExpired={onSessionExpired} />
         <ApiAccessPanel token={token} onSessionExpired={onSessionExpired} />
+      </div>}
+      {isAdmin && tab === 'reports' && <div id="df-panel-reports" role="tabpanel" aria-labelledby="df-tab-reports" className="df-access-panels">
+        <p className="df-access-intro">Automatic applications reports by email for country directors and programme leads. Only super admins see this tab.</p>
+        <EmailReportsPanel token={token} onSessionExpired={onSessionExpired} />
       </div>}
       <footer className="df-dashboard-footnote">Digital Futures · Summary statistics only · Dashboard access does not grant access to individual applications.</footer>
     </div>

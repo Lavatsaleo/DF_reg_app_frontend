@@ -268,6 +268,10 @@ function EmailAnswer({ question, value, answers, inputProps, invalidClass, hasEr
   );
 }
 
+// Single-line answers (town, course, "other" ...): long enough for any real answer, and inside the
+// 191-character summary columns the server copies them into.
+const SHORT_ANSWER_MAX_LENGTH = 150;
+
 function QuestionField({
   question,
   value,
@@ -553,6 +557,7 @@ function QuestionField({
         type="text"
         inputMode={getInputMode(question)}
         value={safeValue}
+        maxLength={question.maxLength || SHORT_ANSWER_MAX_LENGTH}
         onChange={(event) =>
           onAnswerChange(question, sanitizeAnswerValue(question, event.target.value))
         }

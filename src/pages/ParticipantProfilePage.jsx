@@ -577,14 +577,98 @@ export function FormsTab({ forms }) {
   );
 }
 
-function SkillsTab({ skillsTest }) {
+/*
+ * A test that ended because the time ran out (for example the phone was off for a long time): staff
+ * give the person a new link and time to finish it. Their saved answers are kept.
+ */
+function ReopenTestCard({ participantId, offer, token, onSessionExpired, onReopened }) {
+  const [minutes, setMinutes] = useState(String(offer.suggestedMinutes));
+  const [reason, setReason] = useState("");
+  const [state, setState] = useState({ busy: false, tone: "", message: "" });
+
+  async function submit(event) {
+    event.preventDefault();
+    const value = Number(minutes);
+    if (!Number.isInteger(value) || value < offer.minMinutes || value > offer.maxMinutes) {
+      setState({ busy: false, tone: "bad", message: `Give between ${offer.minMinutes} and ${offer.maxMinutes} minutes.` });
+      return;
+    }
+    if (reason.trim().length < 10) {
+      setState({ busy: false, tone: "bad", message: "Write why the test is being reopened (at least 10 characters). It is kept in the application history." });
+      return;
+    }
+    setState({ busy: true, tone: "", message: "" });
+    try {
+      const response = await axios.post(
+        `${API_BASE_URL}/api/participants/${encodeURIComponent(participantId)}/skills-test/reopen`,
+        { minutes: value, reason: reason.trim() },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setState({ busy: false, tone: "", message: "" });
+      // The card goes away when the profile reloads, so the tab shows the message.
+      onReopened?.(response.data?.message || "The test was reopened.");
+    } catch (error) {
+      if (error.response?.status === 401) { onSessionExpired(); return; }
+      setState({ busy: false, tone: "bad", message: error.response?.data?.message || "The test could not be reopened. Please try again." });
+    }
+  }
+
+  const known = offer.minutesLeftAtLastContact !== null;
+  return (
+    <InfoCard title="The time ran out" icon="bi-hourglass-bottom" className="is-fail">
+      <p>
+        This test ended because the time ran out, with {offer.answered} of {offer.totalQuestions} questions answered.
+        {offer.interruptionCount > 0 && ` Contact with their device was lost ${offer.interruptionCount === 1 ? "once" : `${offer.interruptionCount} times`}.`}
+        {known && ` When their device was last heard from, they had ${offer.minutesLeftAtLastContact} minutes left.`}
+      </p>
+      {offer.canReopen ? (
+        <form className="pp-eligibility-decision" onSubmit={submit} noValidate>
+          <p className="pp-decision-effect" role="note">
+            If their phone went off or they lost their connection, you can reopen the test. They are emailed a new link and carry on from
+            where they stopped, with the answers they saved. The result is removed until they submit again, and the application leaves
+            the committee member&apos;s list until then.
+          </p>
+          <label className="pp-decision-note">
+            <span>Minutes to finish the test ({offer.minMinutes} to {offer.maxMinutes}){known ? "" : ": suggested from the questions left"}</span>
+            <input type="number" className="form-control pp-minutes-input" min={offer.minMinutes} max={offer.maxMinutes} step={1} value={minutes} onChange={(event) => setMinutes(event.target.value)} />
+          </label>
+          <label className="pp-decision-note">
+            <span>Why (kept in the application history)</span>
+            <textarea className="form-control" rows={3} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="For example: their phone battery died during part 3; they called us on 17 December." />
+          </label>
+          <button type="submit" className="pt-button is-primary" disabled={state.busy}>
+            <i className="bi bi-arrow-counterclockwise" aria-hidden="true" /> {state.busy ? "Reopening…" : "Reopen the test and email the link"}
+          </button>
+        </form>
+      ) : (
+        <p className="pp-decision-effect" role="note">{offer.blockedReason}</p>
+      )}
+      {state.message && (
+        <p className={state.tone === "bad" ? "pp-error-text" : "pp-ok-text"} role={state.tone === "bad" ? "alert" : "status"}>{state.message}</p>
+      )}
+    </InfoCard>
+  );
+}
+
+function SkillsTab({ skillsTest, participantId, token, onSessionExpired, onReopened }) {
   const [openAttempt, setOpenAttempt] = useState("");
+  const [notice, setNotice] = useState("");
   const { attempts, invitations } = skillsTest;
   if (!attempts.length && !invitations.length) {
     return <EmptyPanel icon="bi-laptop" title="No skills test yet" text="Test invitations and results appear here. Digital Entrepreneurship applicants do not take the test." />;
   }
   return (
     <div className="pp-stack">
+      {notice && <p className="pp-ok-text" role="status">{notice}</p>}
+      {skillsTest.reopen && (
+        <ReopenTestCard
+          participantId={participantId}
+          offer={skillsTest.reopen}
+          token={token}
+          onSessionExpired={onSessionExpired}
+          onReopened={(message) => { setNotice(message); onReopened?.(); }}
+        />
+      )}
       {attempts.map((attempt) => {
         const open = openAttempt === attempt.id;
         const correct = attempt.answers.filter((answer) => answer.isCorrect).length;
@@ -603,6 +687,11 @@ function SkillsTab({ skillsTest }) {
                   <div><dt>Correct</dt><dd>{correct} of {attempt.answers.length}</dd></div>
                   <div><dt>Time taken</dt><dd>{formatDuration(attempt.durationSeconds)}</dd></div>
                   <div><dt>Submitted</dt><dd>{formatDateTime(attempt.submittedAt)}</dd></div>
+                  {attempt.timedOut && <div><dt>Ended</dt><dd>Time ran out</dd></div>}
+                  {attempt.interruptionCount > 0 && (
+                    <div><dt>Lost connection</dt><dd>{attempt.interruptionCount} {attempt.interruptionCount === 1 ? "time" : "times"} · {Math.round(attempt.interruptedSeconds / 60)} min not counted</dd></div>
+                  )}
+                  {attempt.reopenCount > 0 && <div><dt>Reopened by staff</dt><dd>{attempt.reopenCount} {attempt.reopenCount === 1 ? "time" : "times"}</dd></div>}
                 </dl>
               </div>
             </div>
@@ -1000,7 +1089,15 @@ function ParticipantProfilePage({ participantId, token, onBack, onSessionExpired
             />
           )}
           {tab === "forms" && <FormsTab forms={profile.forms} />}
-          {tab === "skills" && <SkillsTab skillsTest={profile.skillsTest} />}
+          {tab === "skills" && (
+            <SkillsTab
+              skillsTest={profile.skillsTest}
+              participantId={profile.participant.id}
+              token={token}
+              onSessionExpired={onSessionExpired}
+              onReopened={() => setReloadKey((value) => value + 1)}
+            />
+          )}
           {tab === "committee" && <CommitteeTab committee={profile.committee} registration={profile.registration} />}
           {tab === "documents" && <DocumentsTab participantId={p.id} documents={profile.documents} identity={profile.identity} token={token} onSessionExpired={onSessionExpired} />}
           {tab === "activity" && <ActivityTab profile={profile} />}

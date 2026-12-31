@@ -148,6 +148,41 @@ export function useRegistrationForm() {
   // The identity details (country, mobile, email, national ID) that matched an existing application.
   // Saving stays paused until the applicant changes one of them.
   const duplicateIdentityRef = useRef("");
+  /*
+   * Portal saves run one at a time. Before, a save started while the first one was still on its way
+   * went out without the new draft's reference, and the server answered "you have already started an
+   * application" about the applicant's own draft (or kept two copies). Each save now waits for the
+   * one before it and uses the latest reference and token, which are kept here as soon as the server
+   * returns them, even if the answers changed in the meantime.
+   */
+  const draftIdsRef = useRef({ reference: "", token: "" });
+  const saveChainRef = useRef(Promise.resolve());
+  // Bumped whenever this tab starts again (new pathway, answers deleted, exit, submitted), so a save
+  // still on its way from before cannot attach the old draft to the new start.
+  const draftGenerationRef = useRef(0);
+  const submittingRef = useRef(false);
+  // A save that failed for a passing reason (connection, server busy) is tried again by itself.
+  const [saveRetryTick, setSaveRetryTick] = useState(0);
+  const saveRetryRef = useRef({ attempts: 0, timer: 0 });
+  useEffect(() => {
+    draftIdsRef.current = { reference: serverDraftReference, token: serverDraftToken };
+  }, [serverDraftReference, serverDraftToken]);
+  useEffect(() => () => window.clearTimeout(saveRetryRef.current.timer), []);
+
+  function startNewDraftGeneration() {
+    draftGenerationRef.current += 1;
+    draftIdsRef.current = { reference: "", token: "" };
+    window.clearTimeout(saveRetryRef.current.timer);
+    saveRetryRef.current = { attempts: 0, timer: 0 };
+  }
+
+  // Waits for a portal save already on its way, for at most a few seconds.
+  function waitForPendingSave(maxMs = 8000) {
+    return Promise.race([
+      saveChainRef.current.catch(() => {}),
+      new Promise((resolve) => window.setTimeout(resolve, maxMs)),
+    ]);
+  }
 
   const restoreDraft = useCallback((draft) => {
     if (draft.answers && Object.keys(draft.answers).length > 0) {
@@ -160,6 +195,8 @@ export function useRegistrationForm() {
     if (draft.documentType) setDocumentType(draft.documentType);
 
     if (draft.draftReference && draft.draftToken) {
+      // Set at once too: if the reference is the one already held, the state does not change.
+      draftIdsRef.current = { reference: draft.draftReference, token: draft.draftToken };
       setServerDraftReference(draft.draftReference);
       setServerDraftToken(draft.draftToken);
       setDraftSaveStatus("saved");
@@ -215,7 +252,11 @@ export function useRegistrationForm() {
     }
 
     let isCurrentSave = true;
-    const saveTimeout = window.setTimeout(async () => {
+    const generation = draftGenerationRef.current;
+
+    async function saveToPortal() {
+      // Newer answers have arrived while this save waited its turn: the newer save sends them.
+      if (!isCurrentSave || submittingRef.current || generation !== draftGenerationRef.current) return;
       try {
         // While changed details are rechecked, keep the duplicate block in place until the server clears it.
         if (!isDuplicate) {
@@ -223,9 +264,10 @@ export function useRegistrationForm() {
           setDraftSaveMessage("Saving draft to the portal...");
         }
 
+        const ids = draftIdsRef.current;
         const response = await axios.post(`${API_BASE_URL}/api/registrations/drafts`, {
-          draftReference: serverDraftReference || undefined,
-          draftToken: serverDraftToken || undefined,
+          draftReference: ids.reference || undefined,
+          draftToken: ids.token || undefined,
           pathway: selectedPathway.id,
           documentType,
           currentStep,
@@ -233,19 +275,36 @@ export function useRegistrationForm() {
             ...answers,
             COURSE_APPLIED_FOR: selectedPathway.title,
           },
-        });
-
-        if (!isCurrentSave) return;
+        }, { timeout: 30000 });
 
         const savedDraft = response.data?.data || {};
-        setServerDraftReference(savedDraft.draftReference || serverDraftReference || "");
-        if (savedDraft.draftToken) setServerDraftToken(savedDraft.draftToken);
+        // This tab started again while the save was on its way: delete the copy it created.
+        if (generation !== draftGenerationRef.current) {
+          if (savedDraft.draftToken && savedDraft.draftReference) {
+            axios.post(`${API_BASE_URL}/api/registrations/drafts/discard`, {
+              draftReference: savedDraft.draftReference,
+              draftToken: savedDraft.draftToken,
+            }).catch(() => {});
+          }
+          return;
+        }
+        // Kept even if the answers changed meanwhile, so the next save updates this draft.
+        if (savedDraft.draftReference) {
+          const token = savedDraft.draftToken || ids.token;
+          draftIdsRef.current = { reference: savedDraft.draftReference, token };
+          setServerDraftReference(savedDraft.draftReference);
+          if (savedDraft.draftToken) setServerDraftToken(savedDraft.draftToken);
+        }
+        window.clearTimeout(saveRetryRef.current.timer);
+        saveRetryRef.current = { attempts: 0, timer: 0 };
+        if (!isCurrentSave) return;
+
         setPortalDraftLastSavedAt(savedDraft.lastSavedAt || savedDraft.savedAt || new Date().toISOString());
         duplicateIdentityRef.current = "";
         setDraftSaveStatus("saved");
         setDraftSaveMessage("Draft saved to the portal.");
       } catch (error) {
-        if (!isCurrentSave) return;
+        if (!isCurrentSave || generation !== draftGenerationRef.current) return;
         const apiMessage = error.response?.data?.message;
         // Tell the applicant straight away, before they fill in the rest of the form.
         const reasonCode = error.response?.data?.reasonCode;
@@ -260,18 +319,36 @@ export function useRegistrationForm() {
           setDraftSaveMessage(apiMessage);
           return;
         }
+        // No connection, a time-out, a busy server or too many requests: try again by itself, waiting
+        // longer each time, so the draft is saved without the applicant having to change an answer.
+        const status = error.response?.status || 0;
+        const passing = !error.response || status === 408 || status === 429 || status >= 500;
+        if (passing && saveRetryRef.current.attempts < 6) {
+          const attempts = saveRetryRef.current.attempts + 1;
+          const delay = Math.min(120000, 10000 * 2 ** (attempts - 1));
+          window.clearTimeout(saveRetryRef.current.timer);
+          saveRetryRef.current = {
+            attempts,
+            timer: window.setTimeout(() => setSaveRetryTick((tick) => tick + 1), delay),
+          };
+        }
         // A failed recheck (network error, rate limit) must not lift an existing duplicate block.
         if (isDuplicate) return;
         setDraftSaveStatus("error");
         setDraftSaveMessage(apiMessage || "Draft is still saved on this device, but it could not be saved to the portal.");
       }
+    }
+
+    const saveTimeout = window.setTimeout(() => {
+      saveChainRef.current = saveChainRef.current.then(saveToPortal, saveToPortal);
     }, 1200);
 
     return () => {
       isCurrentSave = false;
       window.clearTimeout(saveTimeout);
     };
-  }, [answers, currentStep, documentType, selectedPathway, serverDraftReference, serverDraftToken]);
+    // The draft reference and token are read from draftIdsRef, so receiving them does not save again.
+  }, [answers, currentStep, documentType, selectedPathway, saveRetryTick]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
@@ -325,6 +402,7 @@ export function useRegistrationForm() {
     };
     // Storage can be unavailable (private mode); the draft is still restored below for this visit.
     writeDeviceDraft(pathway.id, payload);
+    startNewDraftGeneration();
 
     setPathwayMessage("");
     setSubmitResult(null);
@@ -351,6 +429,7 @@ export function useRegistrationForm() {
       return;
     }
 
+    startNewDraftGeneration();
     setPathwayMessage("");
     setSubmitResult(null);
     setErrorMessage("");
@@ -377,6 +456,7 @@ export function useRegistrationForm() {
 
   function handleBackToPathways() {
     clearAllDeviceDrafts();
+    startNewDraftGeneration();
     duplicateIdentityRef.current = "";
     setSelectedPathway(null);
     setAnswers({});
@@ -386,6 +466,7 @@ export function useRegistrationForm() {
     setFieldErrors({});
     setPathwayMessage("");
     setServerDraftReference("");
+    setServerDraftToken("");
     setPortalDraftLastSavedAt(null);
     setDraftSaveStatus("waiting_for_mobile");
     setDraftSaveMessage(WAITING_FOR_CONTACT_MESSAGE);
@@ -523,6 +604,9 @@ export function useRegistrationForm() {
 
   async function handleSubmit(event) {
     event.preventDefault();
+    // A second press (double click, slow connection) while the first is on its way does nothing:
+    // it would otherwise come back as "you already have an application" over the real result.
+    if (submittingRef.current) return;
     setSubmitResult(null);
     setErrorMessage("");
 
@@ -540,16 +624,20 @@ export function useRegistrationForm() {
     }
 
     setFieldErrors({});
+    submittingRef.current = true;
+    setSubmitting(true);
+    // Lets a save already on its way finish first, so the submission names the saved draft.
+    await waitForPendingSave();
+    const draftIds = draftIdsRef.current;
 
     try {
-      setSubmitting(true);
       const formData = new FormData();
 
       formData.append("pathway", selectedPathway.id);
       formData.append("registrationMode", selectedPathway.mode);
       formData.append("documentType", documentType);
-      if (serverDraftReference) formData.append("draftReference", serverDraftReference);
-      if (serverDraftToken) formData.append("draftToken", serverDraftToken);
+      if (draftIds.reference) formData.append("draftReference", draftIds.reference);
+      if (draftIds.token) formData.append("draftToken", draftIds.token);
       formData.append("responses", JSON.stringify(buildResponsesPayload()));
 
       for (const file of documents) formData.append("documents", file);
@@ -559,6 +647,7 @@ export function useRegistrationForm() {
       });
 
       const normalizedResult = normalizeSubmissionResult(response.data, selectedPathway, answers.CONTACT_NUMBER);
+      startNewDraftGeneration();
       setSubmitResult(normalizedResult);
       setAnswers({});
       setDocuments([]);
@@ -577,6 +666,7 @@ export function useRegistrationForm() {
 
       if (error.response?.status === 409 && responseData.duplicate) {
         const duplicateResult = normalizeSubmissionResult({ ...responseData, duplicate: true }, selectedPathway, answers.CONTACT_NUMBER);
+        startNewDraftGeneration();
         setSubmitResult(duplicateResult);
         setAnswers({});
         setDocuments([]);
@@ -592,13 +682,14 @@ export function useRegistrationForm() {
         return;
       }
 
+      const serverFieldErrors = {};
       if (Array.isArray(responseData.missingRequiredQuestions)) {
         const missingErrors = responseData.missingRequiredQuestions.reduce((accumulator, item) => {
           const question = questions.find((entry) => entry.questionCode === item.questionCode) || item;
           accumulator[item.questionCode] = `${resolveQuestionText(question, answers)} is required.`;
           return accumulator;
         }, {});
-        setFieldErrors(missingErrors);
+        Object.assign(serverFieldErrors, missingErrors);
       }
 
       if (Array.isArray(responseData.invalidQuestions)) {
@@ -607,35 +698,42 @@ export function useRegistrationForm() {
           accumulator[item.questionCode] = item.message || `${resolveQuestionText(question, answers)} is not valid.`;
           return accumulator;
         }, {});
-        setFieldErrors(formatErrors);
+        Object.assign(serverFieldErrors, formatErrors);
       }
+      // Both kinds are shown together; one used to replace the other.
+      if (Object.keys(serverFieldErrors).length) setFieldErrors(serverFieldErrors);
 
       const status = error.response?.status || 0;
       const kind = describeSubmitFailureKind(error);
       // Failures the server did not record (no connection, too large, too many) are reported, so
       // staff can see the person is stuck at the last step.
-      if (!responseData.failureRecorded && serverDraftReference && serverDraftToken) {
+      if (!responseData.failureRecorded && draftIds.reference && draftIds.token) {
         axios.post(`${API_BASE_URL}/api/registrations/drafts/submit-failed`, {
-          draftReference: serverDraftReference,
-          draftToken: serverDraftToken,
+          draftReference: draftIds.reference,
+          draftToken: draftIds.token,
           kind,
           status,
         }).catch(() => {});
       }
-      setErrorMessage(buildSubmitFailureMessage(error, responseData, serverDraftReference));
+      // Saves wait while submitting: save again so nothing changed meanwhile is lost.
+      setSaveRetryTick((tick) => tick + 1);
+      setErrorMessage(buildSubmitFailureMessage(error, responseData, draftIds.reference));
       scrollToFormErrors();
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
 
   // Deletes the portal copy too, so the mobile number, email and ID are free for a new application.
   async function discardPortalDraft() {
-    if (!serverDraftReference || !serverDraftToken) return true;
+    await waitForPendingSave();
+    const { reference, token } = draftIdsRef.current;
+    if (!reference || !token) return true;
     try {
       await axios.post(`${API_BASE_URL}/api/registrations/drafts/discard`, {
-        draftReference: serverDraftReference,
-        draftToken: serverDraftToken,
+        draftReference: reference,
+        draftToken: token,
       });
       return true;
     } catch {
@@ -645,6 +743,7 @@ export function useRegistrationForm() {
 
   async function handleClearDraft() {
     const deleted = await discardPortalDraft();
+    startNewDraftGeneration();
     clearDraft();
     // Starting again keeps the course chosen on the country page.
     setAnswers((previous) => ({
@@ -682,6 +781,7 @@ export function useRegistrationForm() {
   function exitAndClearDevice() {
     const savedOnPortal = Boolean(serverDraftReference) && draftSaveStatus === "saved";
     clearAllDeviceDrafts();
+    startNewDraftGeneration();
     setSelectedPathway(null);
     setQuestions([]);
     setAnswers({});

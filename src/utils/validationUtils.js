@@ -1,11 +1,12 @@
 import { resolveQuestionText } from "./questionDisplay";
 import { confirmationKey, emailsMatch, getEmailProblem, pendingEmailSuggestion } from "./emailCheck";
 
+// Spaces only count as empty: a required answer of blank spaces is not an answer (the server agrees).
 function isEmpty(value) {
   return (
     value === undefined ||
     value === null ||
-    value === "" ||
+    (typeof value === "string" && value.trim() === "") ||
     (Array.isArray(value) && value.length === 0)
   );
 }

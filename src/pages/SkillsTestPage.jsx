@@ -90,6 +90,16 @@ function ResultPanel({ attempt, applicant, onCheckStatus }) {
   );
 }
 
+// What the person is told when they come back after their device lost contact during the test.
+function describeInterruption({ awaySeconds = 0, notCountedSeconds = 0, paused = true } = {}) {
+  const away = describeMinutes(awaySeconds);
+  const notCounted = describeMinutes(notCountedSeconds);
+  const stopped = notCountedSeconds + 120 >= awaySeconds
+    ? "so we stopped your timer while you were away"
+    : `so we stopped your timer for ${notCounted} of that time (the most we can allow)`;
+  return `We lost contact with your device for about ${away}, ${stopped}. Your answers are saved.${paused ? " Press Continue when you are ready." : ""}`;
+}
+
 function formatClock(totalSeconds) {
   const seconds = Math.max(0, Math.ceil(totalSeconds));
   const minutes = Math.floor(seconds / 60);
@@ -201,6 +211,7 @@ function SkillsTestPage({ initialToken = "", onBackHome, onCheckStatus }) {
   // Applies a server reply: the result if the test is over, otherwise the timer and the questions shown so far.
   const applyResponse = useCallback((data = {}) => {
     if (data.applicant) setApplicant(data.applicant);
+    if (data.interruption) setMessage(describeInterruption(data.interruption));
     if (data.invitation) setInvitation(data.invitation);
     if (data.test) setTest(data.test);
 
@@ -282,6 +293,19 @@ function SkillsTestPage({ initialToken = "", onBackHome, onCheckStatus }) {
     return applyResponse(response.data);
   }
 
+  // While the timer runs the page checks in, so the server can stop the timer if the phone goes quiet.
+  // Failures are ignored: the next check-in, answer or Continue tries again.
+  const checkIn = useCallback(async () => {
+    if (!tokenPath) return;
+    try {
+      const response = await axios.post(`${tokenPath}/heartbeat`, {});
+      applyResponse(response.data);
+    } catch (error) {
+      const data = error.response?.data;
+      if (data?.session) applyResponse({ session: data.session });
+    }
+  }, [applyResponse, tokenPath]);
+
   const submitTest = useCallback(async ({ auto = false } = {}) => {
     if (!tokenPath) return;
     try {
@@ -294,7 +318,14 @@ function SkillsTestPage({ initialToken = "", onBackHome, onCheckStatus }) {
     } catch (error) {
       const data = error.response?.data;
       if (data?.session) applyResponse({ session: data.session });
-      setMessage(data?.message || "Unable to submit the Basic IT skills test. Please check your connection and try again.");
+      // The countdown on this device reached zero but the server's timer did not (it stopped while
+      // contact was lost): carry on with the time the server gives.
+      if (auto && data?.session) {
+        setMessage("");
+        setTimeAnnouncement("");
+      } else {
+        setMessage(data?.message || "Unable to submit the Basic IT skills test. Please check your connection and try again.");
+      }
       timeUpRef.current = false;
     } finally {
       setBusy(false);
@@ -324,7 +355,23 @@ function SkillsTestPage({ initialToken = "", onBackHome, onCheckStatus }) {
     return () => window.clearInterval(interval);
   }, [running, submitTest]);
 
-  // Leaving the page does not stop the timer, so warn before closing it mid-test.
+  // Check in every heartbeatSeconds while the timer runs, and at once when the page is shown again or
+  // the connection comes back (the phone may have been off: the server may have paused the test).
+  const heartbeatSeconds = testSession?.heartbeatSeconds || 30;
+  useEffect(() => {
+    if (!running) return undefined;
+    const interval = window.setInterval(checkIn, heartbeatSeconds * 1000);
+    const onVisible = () => { if (document.visibilityState === "visible") checkIn(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", checkIn);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", checkIn);
+    };
+  }, [running, checkIn, heartbeatSeconds]);
+
+  // Leaving the page does not stop the timer at once, so warn before closing it mid-test.
   useEffect(() => {
     if (!running) return undefined;
     const warn = (event) => {
@@ -528,7 +575,8 @@ function SkillsTestPage({ initialToken = "", onBackHome, onCheckStatus }) {
                   <li>There are <strong>{totalQuestions} questions</strong> in <strong>{partCount} parts</strong>. You see one question at a time.</li>
                   <li>You have <strong>{timeLimitMinutes} minutes</strong> in total. The timer starts when you press Start.</li>
                   <li>After each part you can <strong>take a break</strong>. The timer stops during the break and continues when you come back.</li>
-                  <li>Closing this page does <strong>not</strong> stop the timer. Only a break stops it.</li>
+                  <li>Closing this page does <strong>not</strong> stop the timer straight away. Take a break between parts to stop it.</li>
+                  <li>If your phone switches off or loses its connection, the timer stops about 1½ minutes later, so you can continue with the time you had left. This works up to <strong>3 times</strong>, for <strong>30 minutes</strong> in total; after that the timer keeps running.</li>
                   <li>When the time runs out, the test ends and the answers you have given are submitted. Unanswered questions score 0.</li>
                   {expiresText && <li>Your link expires on <strong>{expiresText}</strong>. Finish the test before then, including any breaks.</li>}
                 </ul>
@@ -548,7 +596,7 @@ function SkillsTestPage({ initialToken = "", onBackHome, onCheckStatus }) {
               <section className="ss-skills-card" aria-labelledby="break-title">
                 <span className="ss-small-label dark">On a break</span>
                 <h2 id="break-title">Your test is paused</h2>
-                <p>The timer has stopped. Your answers are saved. When you are ready, press Continue to start part {testSession.currentPart} of {partCount}.</p>
+                <p>The timer has stopped. Your answers are saved. When you are ready, press Continue to carry on with part {testSession.currentPart} of {partCount}.</p>
                 <div className="ss-status-summary-grid mt-3" role="list">
                   <div role="listitem">
                     <span>Time left</span>
@@ -558,6 +606,12 @@ function SkillsTestPage({ initialToken = "", onBackHome, onCheckStatus }) {
                     <span>Questions answered</span>
                     <strong>{testSession.answeredCount} of {totalQuestions}</strong>
                   </div>
+                  {testSession.interruptions?.count > 0 && (
+                    <div role="listitem">
+                      <span>Lost connection</span>
+                      <strong>{testSession.interruptions.count} of {testSession.interruptions.maxCount} times</strong>
+                    </div>
+                  )}
                   {expiresText && (
                     <div role="listitem">
                       <span>Come back before</span>
