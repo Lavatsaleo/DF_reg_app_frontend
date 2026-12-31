@@ -33,12 +33,18 @@ function Bars({ items, total, palette = 'teal', split, tooltip }) {
   const max = Math.max(1, ...items.map(item => item.count));
   return <ul className={`df-chart-bars ${palette}`}>{items.map(item => <li key={item.name} {...(split && item.count ? hoverProps(tooltip, item.name, item.bySex) : {})}><div><span>{item.name}</span><strong>{number(item.count)} <small>{share(item.count, total)}%</small></strong></div><div className={`df-bar-track${split ? ' split' : ''}`} aria-hidden="true"><span style={{ width: `${item.count / max * 100}%` }}>{split && <SexSegments bySex={item.bySex} count={item.count} />}</span></div>{split && item.count > 0 && <small className="df-sex-breakdown">{sexSummary(item.bySex)}</small>}</li>)}</ul>;
 }
+// "of female applicants", "of male applicants", "of applicants with no gender recorded".
+const ofGroup = sex => sex === 'Not stated' ? 'of applicants with no gender recorded' : `of ${sex.toLowerCase()} applicants`;
+const eligibleStage = data => data.genderFunnel.find(stage => stage.name === 'Initially eligible') || { count: 0, bySex: {} };
 function GenderCard({ data, tooltip }) {
   const total = data.totals.applications;
   const applied = data.genderFunnel[0]?.count || 0;
+  const eligible = eligibleStage(data);
   return <section className="df-dashboard-card df-gender-card"><div className="df-card-heading"><div><span>Gender disaggregation</span><h2>Who is applying and progressing</h2><p>How many women and men applied, and their share at each stage of selection.</p></div><GenderLegend /></div>
     <h3 className="df-gender-subhead">All applicants by gender</h3>
     <div className="df-gender-split">{data.genders.map(g => <div key={g.name} className="df-gender-stat"><span><i className={`df-sex-key ${SEX_CLASS[g.name]}`} aria-hidden="true" />{g.name}</span><strong>{number(g.count)}</strong><small>{share(g.count, total)}% of applicants</small></div>)}</div>
+    <h3 className="df-gender-subhead">Initially eligible by gender</h3>
+    <div className="df-gender-split">{data.genders.map(g => { const count = eligible.bySex[g.name] || 0; return <div key={g.name} className="df-gender-stat df-gender-stat-eligible"><span><i className={`df-sex-key ${SEX_CLASS[g.name]}`} aria-hidden="true" />{g.name}</span><strong>{number(count)}</strong><small>{share(count, eligible.count)}% of eligible people</small><small>{g.count ? `${share(count, g.count)}% ${ofGroup(g.name)} are eligible` : `No ${g.name === 'Not stated' ? 'applicants without a recorded gender' : g.name.toLowerCase() + ' applicants'} in this view`}</small></div>; })}</div>
     <h3 className="df-gender-subhead">Gender at each stage</h3>
     <ul className="df-gender-funnel">{data.genderFunnel.map(stage => <li key={stage.name} {...(stage.count ? hoverProps(tooltip, stage.name, stage.bySex) : {})}><div><span>{stage.name}</span><strong>{number(stage.count)} <small>{share(stage.count, applied)}% of applicants</small></strong></div><div className="df-stack-track" aria-hidden="true">{stage.count ? <SexSegments bySex={stage.bySex} count={stage.count} /> : <span className="df-sex-segment empty" />}</div><small className="df-sex-breakdown">{stage.count ? SEXES.filter(sex => stage.bySex[sex]).map(sex => `${sex} ${share(stage.bySex[sex], stage.count)}%`).join(' · ') : 'Nobody at this stage yet'}</small></li>)}</ul>
     <details className="df-region-table"><summary>View gender table</summary><div className="table-responsive"><table className="table"><caption>Applicants by gender at each stage for the selected filters</caption><thead><tr><th scope="col">Stage</th>{SEXES.map(sex => <th scope="col" key={sex}>{sex}</th>)}<th scope="col">Total</th><th scope="col">Female share</th></tr></thead><tbody>{data.genderFunnel.map(stage => <tr key={stage.name}><td>{stage.name}</td>{SEXES.map(sex => <td key={sex}>{number(stage.bySex[sex])}</td>)}<td>{number(stage.count)}</td><td>{share(stage.bySex.Female, stage.count)}%</td></tr>)}</tbody></table></div></details>
@@ -63,8 +69,8 @@ function CoursesCard({ courses = [], split, tooltip }) {
     <p className="df-chart-note">Percentages are of academy applicants in each country. "Course not recorded" means the person applied before the course buttons were added.</p>
   </section>;
 }
-function Metric({ label, value, note, icon, tone }) {
-  return <article className={`df-metric ${tone}`}><div className="df-metric-top"><span>{label}</span><i className={`bi ${icon}`} aria-hidden="true" /></div><strong>{value}</strong><p>{note}</p></article>;
+function Metric({ label, value, note, detail, icon, tone }) {
+  return <article className={`df-metric ${tone}`}><div className="df-metric-top"><span>{label}</span><i className={`bi ${icon}`} aria-hidden="true" /></div><strong>{value}</strong><p>{note}</p>{detail && <p className="df-metric-detail">{detail}</p>}</article>;
 }
 const TABS = ['insights', 'access', 'reports'];
 function tabFromHash() {
@@ -149,7 +155,7 @@ export default function ApplicationDashboardPage({ staffUser, token, onStaffLogo
         <div className="df-dashboard-context"><span>{country || 'All programme countries'} · {month ? monthLabel(month) : 'All application months'} · {sex ? `${sex} applicants` : 'All genders'}</span><small>Live application records · Updated {new Date(data.generatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</small></div>
         <section className="df-metric-grid" aria-label="Application indicators">
           <Metric label="People applied" value={number(total)} note="Submitted application records; excludes drafts" icon="bi-people" tone="yellow" />
-          <Metric label="Initially eligible" value={number(data.totals.eligible)} note={`${total ? Math.round(data.totals.eligible / total * 100) : 0}% of applications in this view`} icon="bi-person-check" tone="teal" />
+          <Metric label="Initially eligible" value={number(data.totals.eligible)} note={`${total ? Math.round(data.totals.eligible / total * 100) : 0}% of applications in this view`} detail={!sex && data.totals.eligible ? sexSummary(eligibleStage(data).bySex) : null} icon="bi-person-check" tone="teal" />
           <Metric label="ICT tests completed" value={number(data.totals.skillsTestCompleted)} note={data.totals.averageTestScore === null ? 'No submitted test results yet' : `${data.totals.averageTestScore}% average test score`} icon="bi-laptop" tone="green" />
           <Metric label="Shortlisted / enrolled" value={number(data.totals.shortlisted)} note="Approved for enrolment or enrolled" icon="bi-award" tone="orange" />
         </section>
