@@ -61,7 +61,8 @@ function isValidCountryPhone(value, country) {
   const rules = {
     Kenya: [/^(?:01|07)\d{8}$/, /^(?:1|7)\d{8}$/, /^254(?:1|7)\d{8}$/],
     Nigeria: [/^(?:070|080|081|090|091)\d{8}$/, /^(?:70|80|81|90|91)\d{8}$/, /^234(?:70|80|81|90|91)\d{8}$/],
-    Zambia: [/^09\d{8}$/, /^9\d{8}$/, /^2609\d{8}$/],
+    // Zambian mobiles start 09 or 07 (Airtel 097/077, MTN 096/076, Zamtel 095/075).
+    Zambia: [/^0[79]\d{8}$/, /^[79]\d{8}$/, /^260[79]\d{8}$/],
     Ghana: [/^(?:02|03|05)\d{8}$/, /^(?:2|3|5)\d{8}$/, /^233(?:2|3|5)\d{8}$/],
   };
   const patterns = rules[country];

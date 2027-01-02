@@ -36,10 +36,12 @@ function downloadCsv(rows, scope) {
 /*
  * People who left an email or phone number because applications in their country were not open yet
  * (for example Zambia until early 2027). Download the list to tell them when applications open.
+ * Only super admins and the Zambia team see it: for anyone else the server refuses and the card is hidden.
  */
 function WaitingListCard({ country = "", onSessionExpired }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -49,11 +51,13 @@ function WaitingListCard({ country = "", onSessionExpired }) {
       .catch((requestError) => {
         if (axios.isCancel(requestError)) return;
         if (requestError.response?.status === 401) { onSessionExpired?.(); return; }
+        if (requestError.response?.status === 403) { setHidden(true); return; }
         setError(requestError.response?.data?.message || "Unable to load the waiting list.");
       });
     return () => controller.abort();
   }, [country, onSessionExpired]);
 
+  if (hidden) return null;
   if (error) return <section className="committee-section-card ct-bulk-card"><p className="ct-bulk-warning" role="alert">{error}</p></section>;
   if (!data) return null;
 
